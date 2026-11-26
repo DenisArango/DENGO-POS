@@ -19,7 +19,7 @@ describe('handleQuote', () => {
     expect(r.body.ok).toBe(true)
     expect(c.store).toHaveBeenCalledTimes(1)
     expect(c.notify).toHaveBeenCalledTimes(1)
-    const text = c.notify.mock.calls[0]![0]
+    const text = vi.mocked(c.notify).mock.calls[0]![0]
     expect(text).toContain('Ana López')
     expect(text).toContain('5555 1234')
     expect(text).toContain('Punto de venta')

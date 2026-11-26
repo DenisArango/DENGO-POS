@@ -261,11 +261,11 @@ def building(x0, w, h, d, texture, tint, role):
         sign_lights[role] = S
         # floating handwritten notes above the place
         for i, nname in enumerate(NOTES[role]):
-            nx = ox - 1.6 + i * 1.7 + random.uniform(-.3, .3)
-            nz = h + 1.2 + (i % 2) * 0.9 + random.uniform(0, .4)
-            note = plane(f'note_{nname}', (nx, FRONT - 1.4 - random.uniform(0, .8), nz), (1.9, 1.35),
+            nx = ox - 2.6 * (len(NOTES[role]) - 1) / 2 + i * 2.6 + random.uniform(-.2, .2)
+            nz = h + 1.5 + (i % 2) * 0.7 + random.uniform(0, .3)
+            note = plane(f'note_{nname}', (nx, FRONT - 1.4 - random.uniform(0, .6), nz), (2.5, 1.8),
                          rot=(math.radians(88 + random.uniform(-6, 6)), random.uniform(-.15, .15), random.uniform(-.25, .25)),
-                         mat=image_mat(f'notem_{nname}', os.path.join(gen, f'{nname}.png'), emission=0.12, rough=0.9, alpha=True))
+                         mat=image_mat(f'notem_{nname}', os.path.join(gen, f'{nname}.png'), emission=0.3, rough=0.9, alpha=True))
             notes_by_role.setdefault(role, []).append(note)
     else:
         # homes: a door and a barred window, dark
@@ -362,7 +362,7 @@ def street():
         tops.append(Vector((x, 0.6, 8.6)))
         # a sodium street lamp on each pole
         bpy.ops.object.light_add(type='SPOT', location=(x, -0.6, 7.2))
-        L = bpy.context.object; L.name = f'lamp_{i}'; L.data.energy = 3200; L.data.color = WARM; L.data.spot_size = math.radians(115); L.data.spot_blend = 0.6
+        L = bpy.context.object; L.name = f'lamp_{i}'; L.data.energy = 4500; L.data.color = WARM; L.data.spot_size = math.radians(115); L.data.spot_blend = 0.6
         L.data.shadow_soft_size = 0.25; L.rotation_euler = (0, 0, 0); L['street_lamp'] = True
         bulb = box(f'bulb_{i}', (x, -0.6, 7.25), (0.5, 0.25, 0.1), flat(f'bulbm_{i}', WARM, emission=60))
         box(f'arm_{i}', (x, -0.05, 7.4), (0.08, 1.3, 0.06), flat('armm', (0.2, 0.2, 0.2), rough=0.6, metallic=0.6))
@@ -430,10 +430,10 @@ def atmosphere():
     env = n.new('ShaderNodeTexEnvironment'); env.image = img(os.path.join(CACHE, 'hdri', 'moonless_golf_8k.hdr'))
     tint = n.new('ShaderNodeMix'); tint.data_type = 'RGBA'; tint.blend_type = 'MULTIPLY'; tint.inputs['Factor'].default_value = 1.0
     link(nt, env.outputs['Color'], tint.inputs['A']); tint.inputs['B'].default_value = (0.35, 0.5, 1.0, 1)
-    bg = n['Background']; link(nt, tint.outputs['Result'], bg.inputs['Color']); bg.inputs['Strength'].default_value = 0.45
+    bg = n['Background']; link(nt, tint.outputs['Result'], bg.inputs['Color']); bg.inputs['Strength'].default_value = 0.8
     # cool moonlight from above for contrast against the warm lamps
     bpy.ops.object.light_add(type='SUN', rotation=(math.radians(40), 0, math.radians(-30))); moon = bpy.context.object
-    moon.name = 'moon'; moon.data.energy = 0.08; moon.data.color = (0.55, 0.68, 1.0); moon.data.angle = math.radians(1)
+    moon.name = 'moon'; moon.data.energy = 0.3; moon.data.color = (0.55, 0.68, 1.0); moon.data.angle = math.radians(1)
     # haze that catches the lamps' beams
     vol = box('haze', (39, -3, 6), (140, 50, 14))
     vm = bpy.data.materials.new('haze'); vm.use_nodes = True
@@ -447,7 +447,7 @@ def atmosphere():
 def set_state(lit_roles, dawn=0.0):
     """lit_roles: places already solved (interiors, signs on). dawn: 0 night … 1 morning."""
     for role, lights in interior_lights.items():
-        for L in lights: L.data.energy = 140 if role in lit_roles else 4
+        for L in lights: L.data.energy = 140 if role in lit_roles else 22  # a dim bulb: someone is still inside
         for L in lights: L.data.color = (0.9, 0.95, 1.0) if role == 'farmacia' else (1.0, 0.8, 0.58)
     for role, m in interior_mats.items():
         m.node_tree.nodes['Principled BSDF'].inputs['Emission Strength'].default_value = 0.55 if role in lit_roles else 0.03
@@ -458,9 +458,9 @@ def set_state(lit_roles, dawn=0.0):
     for role, S in sign_lights.items():
         S.data.energy = 220 if role in lit_roles else 0
     for o in bpy.data.objects:
-        if o.get('street_lamp'): o.data.energy = 3200 * (1 - dawn)
+        if o.get('street_lamp'): o.data.energy = 4500 * (1 - dawn)
     w = bpy.context.scene.world.node_tree
-    w.nodes['Background'].inputs['Strength'].default_value = 0.45 + dawn * 2.5
+    w.nodes['Background'].inputs['Strength'].default_value = 0.8 + dawn * 2.5
     for role, notes in notes_by_role.items():  # solved places' notes are gone (swallowed by the hexagon)
         for nobj in notes: nobj.hide_render = role in lit_roles
 
@@ -750,7 +750,7 @@ def light_up(role, fa, fb):
         kv(sock, a, f1); kv(sock, b, f2)
     def tube_set(v, f):
         for m in tubes.get(role, []): kv(m.node_tree.nodes['Principled BSDF'].inputs['Emission Strength'], v, f)
-        for L in interior_lights.get(role, []): L.data.energy = 4 + v * 5.4; L.data.keyframe_insert('energy', frame=f)
+        for L in interior_lights.get(role, []): L.data.energy = 22 + v * 4.7; L.data.keyframe_insert('energy', frame=f)
     tube_set(0, fa - 1)
     flicker(fa, tube_set, 25.0, 0.0)
     if role in interior_mats: em(interior_mats[role], 0.03, 0.55, fa, fb)
@@ -771,7 +771,7 @@ def dawn_world(fa, fb):
     kv(mix.inputs['Fac'], 0.0, fa); kv(mix.inputs['Fac'], 1.0, fb)
     for o in bpy.data.objects:
         if o.get('street_lamp'):
-            o.data.energy = 3200; o.data.keyframe_insert('energy', frame=fa)
+            o.data.energy = 4500; o.data.keyframe_insert('energy', frame=fa)
             o.data.energy = 0; o.data.keyframe_insert('energy', frame=fb)
     for m in bpy.data.materials:  # the bulbs themselves go dark too
         if m.name.startswith('bulbm_'):
@@ -781,7 +781,7 @@ def dawn_world(fa, fb):
     return sky
 
 # chapters of the homepage video; the web reads them from timeline.json for the story clock
-F_INTRO, F_STOP, F_DAWN, F_GROW, F_END = 60, 96, 44, 156, 36
+F_INTRO, F_STOP, F_DAWN, F_GROW, F_END = 60, 130, 44, 156, 36
 FRONT_CAM = ((39, -36, 3.2), (39, 2, 5.2), 22)
 SHOP_CAM = ((12.5, -9.6, 1.7), (12.5, 2.0, 3.3), 21)
 CLOCK = {'intro': '7:40 p. m.', 'tienda': '8:05 p. m.', 'oficina': '8:40 p. m.', 'restaurante': '9:15 p. m.', 'colegio': '9:50 p. m.',
@@ -837,6 +837,24 @@ def person(fname, loc, facing, height, start, walk_to=None, end=None):
         o.hide_render = False; o.keyframe_insert('hide_render', frame=start)
     return arm
 
+def screen_mat(name, path, strength=0.5):
+    """A screen lights itself: pure emission, so street lamps don't wash out the capture."""
+    m = bpy.data.materials.new(name); m.use_nodes = True
+    nt = m.node_tree; n = nt.nodes; n.remove(n['Principled BSDF'])
+    t = n.new('ShaderNodeTexImage'); t.image = img(path)
+    e = n.new('ShaderNodeEmission'); e.inputs['Strength'].default_value = strength
+    link(nt, t.outputs['Color'], e.inputs['Color']); link(nt, e.outputs['Emission'], n['Material Output'].inputs['Surface'])
+    return m
+
+def shopkeepers():
+    """Someone behind every counter, all night long (Mixamo idle/talk clips)."""
+    who = {'tienda': ('martha-standing.fbx', 1.58), 'oficina': ('adam-standing.fbx', 1.70), 'restaurante': ('louise-talking.fbx', 1.60),
+           'colegio': ('leonard-talking.fbx', 1.68), 'farmacia': ('remy-standing.fbx', 1.66)}
+    for x0, w, h, d, t, c, role in LOTS:
+        if role not in who: continue
+        ox = x0 + w / 2; ow = min(4.2, w - 2.2)
+        person(who[role][0], (ox + ow * 0.18, FRONT + 1.6, 0.2), -90, who[role][1], 0)
+
 def street_life(marks):
     """Morning: people walk both sidewalks, someone chats outside La Bendición, a customer at its counter."""
     a = marks['amanecer'] + 18; z = 0.18; fin = marks['fin']
@@ -854,11 +872,9 @@ def street_life(marks):
     walker('remy_walking.fbx', 58.0, 0.7, -1, 1.66)
     walker('martha-walking.fbx', 50.0, -7.9, -1, 1.59)
     # standing still: a customer at the counter (back to us), two neighbours chatting by the shop, two outside the comedor
-    person('martha-standing.fbx', (11.1, FRONT - 0.55, z), 90, 1.58, a)
-    person('j-talking.fbx', (14.6, FRONT - 1.1, z), 10, 1.62, a)
-    person('leonard-talking.fbx', (15.7, FRONT - 1.0, z), 190, 1.68, a)
-    person('louise-talking.fbx', (35.2, FRONT - 1.6, z), -20, 1.60, a)
-    person('brian-talking.fbx', (36.3, FRONT - 1.4, z), 160, 1.67, a)
+    person('j-talking.fbx', (11.1, FRONT - 0.55, z), 90, 1.62, a)          # a customer at La Bendición's counter
+    person('brian-talking.fbx', (14.6, FRONT - 1.1, z), 10, 1.67, a)       # two neighbours chatting by the shop
+    person('adam-standing.fbx', (15.7, FRONT - 1.0, z), 190, 1.70, a)
 
 def DAY_LIGHT(f1, f2, f3):
     # (frame, sun elevation °, exposure): tuned on Cycles test frames
@@ -926,9 +942,15 @@ def anim_mode(s, hexa):
         tall = h + 3.6; dist = (tall / 2) / math.tan(math.radians(18.6)) * 1.12
         close_loc = (X - 1.0, FRONT - dist, 2.6); close_tgt = (X + 0.6, FRONT, tall / 2)
         if V: close_loc = (X + 0.4, FRONT - 9.0, 1.7); close_tgt = (X + 0.4, FRONT, tall / 2)
+        # notes shot: the camera tilts up to the notes and the hexagon while they're swallowed
+        notes_loc = (X + 0.4, FRONT - 7.5, 2.2) if V else (X - 0.4, FRONT - dist * 0.72, h * 0.55 + 1.0)
+        notes_tgt = (X + 0.6, -0.9, h + 1.9)
         shot(f0, FRONT_CAM[0], FRONT_CAM[1], FRONT_CAM[2])
-        shot(f0 + 24, close_loc, close_tgt, CL)
-        above = Vector((X + 1.6, -2.4, h + 1.3))
+        shot(f0 + 22, close_loc, close_tgt, CL)
+        shot(f0 + 30, notes_loc, notes_tgt, CL)
+        shot(f0 + 52, notes_loc, notes_tgt, CL)
+        shot(f0 + 64, close_loc, close_tgt, CL)
+        above = Vector((X + 2.5, -2.8, h + 1.3))  # to the right of the notes, so it doesn't cover them
         hexa_at(f0 + 18, hexa.location.copy(), spin_total)
         hexa_at(f0 + 36, above, spin_total)
         notes = notes_by_role[role]
@@ -954,17 +976,19 @@ def anim_mode(s, hexa):
         hexa_at(f0 + 62, above, spin_total)
         flash(f0 + 52)
         sparks(f'spark_{role}', f0 + 56, above.copy())
-        punch(f0 + 52, CL)
         light_up(role, f0 + 54, f0 + 70)
         # a floating screen with the system pops out of the hexagon and settles in front of the place
-        scr = plane(f'float_{role}', (0, 0, 0), (2.2, 1.375), rot=(0, 0, 0),
-                    mat=image_mat(f'floatm_{role}', os.path.join(gen, f'screen_{role}.png'), emission=0.9, rough=0.2))
+        scr = plane(f'float_{role}', (0, 0, 0), (3.2, 2.0), rot=(0, 0, 0), mat=screen_mat(f'floatm_{role}', os.path.join(gen, f'screen_{role}.png')))
         scr.rotation_euler = (math.radians(90), 0, math.radians(-12))
         scr.location = above; scr.keyframe_insert('location', frame=f0 + 58)
-        scr.location = Vector((X + 2.6, FRONT - 2.4, 2.5)); scr.keyframe_insert('location', frame=f0 + 68)
+        rest = Vector((X + 2.8, FRONT - 2.6, 2.7))
+        scr.location = rest; scr.keyframe_insert('location', frame=f0 + 68)
         scr.scale = (1, 1, 1); pop(scr, f0 + 58, length=14)
-        # hold, back out to the front; the hexagon rises to wait for the next place
-        shot(f0 + 78, close_loc, close_tgt, CL)
+        # then the camera goes to the screen until it fills the frame, holds, and backs out to the front
+        normal = Vector((math.sin(math.radians(-12)), -math.cos(math.radians(-12)), 0))
+        scr_loc = tuple(rest + normal * (5.6 if V else 4.4)); scr_lens = 26 if V else 35
+        shot(f0 + 80, scr_loc, tuple(rest), scr_lens)
+        shot(f0 + 100, scr_loc, tuple(rest), scr_lens)
         hexa_at(f0 + 74, above, spin_total)
         nxt = Vector((STOP_X[ORDER[i + 1]] - 4, -2.0, 11.0)) if i + 1 < len(ORDER) else sky_spot
         hexa_at(f0 + F_STOP, nxt, spin_total)
@@ -1049,6 +1073,7 @@ def anim_mode(s, hexa):
     shot(marks['fin'], *(((4, -6.8, 2.6), (40, 1, 4.8), 20) if V else ((34, -30, 5.5), (36, 2, 4.6), 22)))
     hexa_at(marks['fin'], sky_spot + Vector((-4, 0, 1)), spin_total + math.tau)
 
+    shopkeepers()
     street_life(marks)
 
     # life everywhere: notes sway, the hexagon floats, the camera breathes like a hand-held shot
@@ -1071,6 +1096,13 @@ def render_anim(s, preview):
     if preview or arg('--engine') == 'eevee':  # final: EEVEE at high quality (~20 s/frame vs minutes in Cycles)
         s.render.engine = 'BLENDER_EEVEE'
         s.eevee.taa_render_samples = int(arg('--taa', '16'))
+        if not preview:  # final: full-resolution ray tracing, fine volumes and shadows
+            for attr, val in (('use_shadows', True), ('use_volumetric_shadows', True), ('volumetric_tile_size', '4'),
+                              ('volumetric_samples', 96), ('shadow_resolution_scale', 1.0), ('use_fast_gi', False)):
+                try: setattr(s.eevee, attr, val)
+                except Exception as e: print('EEVEE', attr, e)
+            try: s.eevee.ray_tracing_options.resolution_scale = '1'
+            except Exception as e: print('EEVEE rt', e)
         try: s.eevee.use_raytracing = True
         except Exception as e: print('EEVEE', e)
     s.frame_step = int(arg('--step', '1'))

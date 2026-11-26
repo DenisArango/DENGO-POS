@@ -75,15 +75,15 @@ NOTES = {
     'note_promos': 'Nadie se entera de\nmis promociones', 'note_hijo': '¿Cómo va mi hijo?', 'note_tareas': 'Las tareas se\npierden', 'note_ganancia': '¿Qué me deja\nganancia?', 'note_excel': 'Mis reportes son\nun Excel eterno',
 }
 for name, txt in NOTES.items():
-    W, H = 900, 640
+    W, H = 1400, 1000  # sharp enough to read in a 1080p close-up
     paper = Image.new('RGBA', (W, H), (0, 0, 0, 0))
     d = ImageDraw.Draw(paper)
     d.rectangle((0, 0, W, H), fill=(252, 247, 228, 255))
-    for yy in range(120, H, 70):  # ruled lines
-        d.line((30, yy, W - 30, yy), fill=(160, 190, 215, 255), width=3)
-    d.line((90, 0, 90, H), fill=(220, 120, 120, 255), width=3)
-    f = font('caveat.ttf', 118)
-    d.multiline_text((120, 70), txt, font=f, fill=(28, 46, 110, 255), spacing=8)
+    for yy in range(190, H, 110):  # ruled lines
+        d.line((40, yy, W - 40, yy), fill=(160, 190, 215, 255), width=4)
+    d.line((140, 0, 140, H), fill=(220, 120, 120, 255), width=4)
+    f = font('caveat.ttf', 200)
+    d.multiline_text((175, 95), txt, font=f, fill=(20, 34, 96, 255), spacing=14)
     a = np.asarray(paper).copy()
     # torn / uneven edges in alpha
     edge = rng.normal(0, 5, size=W).cumsum(); edge = (edge - edge.min()) / (np.ptp(edge) + 1e-6) * 14
@@ -114,24 +114,7 @@ def interior(name, shelves, warm=(255, 214, 150)):
 
 interior('interior_tienda', 5)
 
-# ── a POS screen (synthetic demo look, replaced by real demo screenshots for the site)
-def screen(name, title, rows, total, accent):
-    W, H = 1280, 800
-    img = Image.new('RGB', (W, H), (238, 243, 247)); d = ImageDraw.Draw(img)
-    d.rectangle((0, 0, W, 90), fill=(24, 72, 95)); d.text((40, 22), title, font=font('anton.ttf', 48), fill=(255, 255, 255))
-    for i, (a, b) in enumerate(rows):
-        y = 130 + i * 78
-        d.rounded_rectangle((40, y, W - 420, y + 64), 12, fill=(255, 255, 255))
-        d.text((64, y + 12), a, font=font('alfaslab.ttf', 34), fill=(30, 40, 50)); d.text((W - 620, y + 12), b, font=font('alfaslab.ttf', 34), fill=(30, 40, 50))
-    d.rounded_rectangle((W - 380, 130, W - 40, H - 40), 18, fill=accent)
-    d.text((W - 350, 160), 'TOTAL', font=font('anton.ttf', 44), fill=(255, 255, 255)); d.text((W - 350, 230), total, font=font('anton.ttf', 76), fill=(255, 255, 255))
-    img.save(os.path.join(OUT, name + '.png'))
-
-screen('screen_tienda', 'DENGO · Caja', [('Cuaderno', 'Q 12.00'), ('Lapiceros (3)', 'Q 9.00'), ('Agua pura', 'Q 5.00'), ('Pan dulce (6)', 'Q 6.00')], 'Q 32.00', (216, 127, 83))
-screen('screen_oficina', 'DENGO · Factura FEL', [('Factura certificada', '✓'), ('NIT cliente', 'CF'), ('Serie', 'A'), ('Estado', 'Certificada')], 'Q 32.00', (24, 72, 95))
-screen('screen_restaurante', 'DENGO · Pedidos', [('Mesa 4', 'Listo'), ('Para llevar', 'Preparando'), ('Mesa 2', 'Nuevo'), ('Domicilio', 'En camino')], '4 pedidos', (178, 38, 30))
-screen('screen_colegio', 'DENGO · Colegio', [('Matemática', '88'), ('Lenguaje', '92'), ('Ciencias', '85'), ('Tareas pendientes', '1')], 'Va bien', (31, 94, 58))
-screen('screen_farmacia', 'DENGO · Analista IA', [('¿Qué me deja más?', ''), ('Medicamentos', '41 %'), ('Higiene', '27 %'), ('Bebidas', '18 %')], 'Respuesta', (30, 122, 58))
+# POS screens: real captures of the demo POS, see blender/screens.py
 interior('interior_farmacia', 6, (240, 250, 255))
 interior('interior_generic', 3, (255, 200, 140))
 # ── evolution of La Bendición («Así crece un negocio con DENGO»): posters and the renewed sign

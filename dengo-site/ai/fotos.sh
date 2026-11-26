@@ -4,7 +4,8 @@
 #   bash ai/fotos.sh [samples] [seed]
 set -e
 cd "$(dirname "$0")/.."
-SAMPLES=${1:-128}; SEED=${2:-1}
+SAMPLES=${1:-128}; SEED=${2:-1}; MODE=${3:-calle}
+if [ "$MODE" = evolucion ]; then exec bash ai/evolucion.sh "$SAMPLES" "$SEED"; fi
 BLENDER="/c/Program Files/Blender Foundation/Blender 5.3/blender.exe"
 "$BLENDER" -b --factory-startup --python blender/street.py -- --stills --plate --samples "$SAMPLES" --res 1920x1080 > renders.log 2>&1
 grep -E "PLATE|Error|Traceback" renders.log

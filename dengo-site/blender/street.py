@@ -327,7 +327,9 @@ def building(x0, w, h, d, texture, tint, role):
         mod = body.modifiers.new('cut', 'BOOLEAN'); mod.object = c; mod.operation = 'DIFFERENCE'; c.hide_render = True; c.hide_viewport = True
     # a corrugated sheet awning on some lots
     if role == 'restaurante' or (not role and random.random() < 0.3):
-        aw = box(f'awn_{x0}', (x0 + w / 2, FRONT - 0.8, 2.98), (w - 0.8, 1.6, 0.04), pbr(f'awnm_{x0}', 'rusty_corrugated_iron', scale=0.6))
+        sg = bpy.data.objects.get(f'sign_{role}') if role else None
+        az = min(2.98, sg.location.z - 0.55 - 0.3) if sg else 2.98  # below the sign, never over its lettering
+        aw = box(f'awn_{x0}', (x0 + w / 2, FRONT - 0.8, az), (w - 0.8, 1.6, 0.04), pbr(f'awnm_{x0}', 'rusty_corrugated_iron', scale=0.6))
         aw.rotation_euler.x = math.radians(-9)
         nt_ = bpy.data.objects.get(f'notice_{x0}')  # the awning would hide half the painted notice
         if nt_: bpy.data.objects.remove(nt_, do_unlink=True)
@@ -494,21 +496,98 @@ def mask_pass(s, cam, path):
     eng, comp, dof = s.render.engine, s.render.use_compositing, cam.data.dof.use_dof
     s.render.engine = 'BLENDER_WORKBENCH'; s.render.use_compositing = False; cam.data.dof.use_dof = False
     sh = s.display.shading; sh.light = 'FLAT'; sh.color_type = 'OBJECT'
-    view = s.view_settings.view_transform; s.view_settings.view_transform = 'Standard'
+    view, expo = s.view_settings.view_transform, s.view_settings.exposure
+    s.view_settings.view_transform = 'Standard'; s.view_settings.exposure = 0.0
     for o in s.objects:
         o.color = (1, 1, 1, 1) if o.name.startswith(KEEP_PREFIXES) else (0, 0, 0, 1)
     world_col = s.world.color[:]; s.world.color = (0, 0, 0)
     s.render.filepath = path; bpy.ops.render.render(write_still=True); print('MASK', path)
     s.render.engine, s.render.use_compositing, cam.data.dof.use_dof = eng, comp, dof
-    s.view_settings.view_transform = view; s.world.color = world_col
+    s.view_settings.view_transform = view; s.view_settings.exposure = expo; s.world.color = world_col
 
 # ───────────────────────── stills for the look approval
 STILLS = {
     'noche': dict(cam=((-8, -6.2, 1.9), (30, 2.5, 4.2)), lit=[], hexa=((26, -3.0, 10.5), 0.0)),
     'tienda': dict(cam=((4.5, -5.8, 1.6), (10.5, 2.0, 2.8)), lit=['tienda'], hexa=((16, -2.0, 7.5), 0.6)),
     'recorrido': dict(cam=((14, -6.5, 2.4), (40, 2.0, 4.0)), lit=['tienda', 'oficina'], hexa=((36.5, -1.6, 7.6), 1.2)),
-    'amanecer': dict(cam=((50, -6.0, 2.2), (64, 2.0, 4.0)), lit=['tienda', 'oficina', 'restaurante', 'colegio', 'farmacia'], hexa=((70, -1.5, 9.0), 2.0), dawn=1.0),
+    'amanecer': dict(cam=((53, -4.2, 1.8), (68, 1.2, 3.4)), lit=['tienda', 'oficina', 'restaurante', 'colegio', 'farmacia'], hexa=((70, -1.5, 9.0), 2.0), dawn=1.0),
 }
+
+# ───────────────────────── «Así crece un negocio con DENGO»: La Bendición in five stages, same shot
+EVOLUCION = [
+    # name, lit, sun elevation (None = night), props shown
+    ('1_cuaderno', False, None, set()),
+    ('2_caja', True, None, set()),
+    ('3_factura', True, 5, {'promo', 'fel', 'sign2'}),
+    ('4_pedidos', True, 9, {'promo', 'fel', 'sign2', 'pedidos', 'cajas'}),
+    ('5_crece', True, 14, {'promo', 'fel', 'pedidos', 'cajas', 'piso2'}),
+]
+
+def evolucion_props():
+    """Things La Bendición gains as it grows. Returns {key: [objects]} (all hidden at first)."""
+    gen = os.path.join(CACHE, 'gen'); x0, w, h = 6, 9, 4.2; ox = x0 + w / 2
+    P = {}
+    P['promo'] = [plane('notice_ev_promo', (x0 + 0.75, FRONT - 0.03, 1.55), (0.95, 1.3), mat=image_mat('ev_promo', os.path.join(gen, 'wall_promo.png'), rough=0.8))]
+    P['fel'] = [plane('notice_ev_fel', (x0 + w - 0.8, FRONT - 0.03, 1.9), (1.0, 0.62), mat=image_mat('ev_fel', os.path.join(gen, 'wall_fel.png'), rough=0.8))]
+    P['pedidos'] = [plane('notice_ev_pedidos', (ox, FRONT - 0.16, 2.3), (1.6, 0.9), mat=image_mat('ev_pedidos', os.path.join(gen, 'wall_pedidos.png'), rough=0.8))]
+    P['cajas'] = place('cardboard_box_01', (ox - 1.2, FRONT - 0.45, 0.18)) + place('cardboard_box_01', (ox - 0.75, FRONT - 0.5, 0.18), rot_z=0.4)
+    sz = min(2.7 + 0.88, h - 0.3 - 0.6)  # same height as the original sign (see building())
+    P['sign2'] = [plane('sign_ev_v2', (ox, FRONT - 0.24, sz), (min(w - 0.6, 6.4), 1.15), mat=image_mat('ev_sign2', os.path.join(gen, 'sign_tienda_v2.png'), rough=0.6))]
+    # it grew: a second floor over the shop and the lot next door joined in, one paint job, one long sign
+    wall = pbr('ev_wall2', 'painted_plaster_wall', tint=(0.42, 0.67, 0.86), scale=0.45, grime=True)
+    up = [box('ev_piso2', (x0 + 7, FRONT + 4, h + 1.6), (13.94, 8, 3.2), wall),
+          box('ev_ledge2', (x0 + 7, FRONT - 0.08, h + 3.05), (13.94, 0.22, 0.3), wall),
+          box('ev_vecino', (17.5, FRONT + 3.5, h / 2), (4.94, 7, h), wall)]
+    glass = flat('ev_win', (0.04, 0.05, 0.06), rough=0.05, metallic=0.3)
+    frame = flat('ev_frame', (0.12, 0.12, 0.13), rough=0.4)
+    for k, wx in enumerate((x0 + 1.6, x0 + 4.6, x0 + 7.6, x0 + 10.6)):
+        up.append(plane(f'ev_win_{k}', (wx, FRONT - 0.02, h + 1.6), (1.5, 1.2), mat=glass))
+        up.append(box(f'ev_winf_{k}', (wx, FRONT - 0.04, h + 1.0), (1.6, 0.08, 0.06), frame))
+    up.append(plane('sign_ev_grande', (x0 + 7, FRONT - 0.3, sz), (12.6, 1.3), mat=image_mat('ev_sign3', os.path.join(gen, 'sign_tienda_grande.png'), rough=0.6)))
+    # the new side opens as a lit display window
+    up.append(plane('ev_vitrina', (17.5, FRONT - 0.02, 1.45), (3.2, 1.9), mat=image_mat('ev_vitrinam', os.path.join(gen, 'interior_tienda.png'), emission=0.35, rough=0.15)))
+    for (fx, fz, fw, fh) in ((17.5, 2.42, 3.4, 0.08), (17.5, 0.48, 3.4, 0.08), (15.86, 1.45, 0.08, 2.0), (19.14, 1.45, 0.08, 2.0), (17.5, 1.45, 0.06, 2.0)):
+        up.append(box(f'ev_vitf_{fx}_{fz}', (fx, FRONT - 0.05, fz), (fw, 0.08, fh), frame))
+    P['piso2'] = up
+    for objs in P.values():
+        for o in objs: o.hide_render = True
+    return P
+
+def evolucion(s, hexa):
+    P = evolucion_props()
+    for o in [hexa] + list(hexa.children_recursive): o.hide_render = True
+    for notes in notes_by_role.values():
+        for nobj in notes: nobj.hide_render = True
+    old_sign = bpy.data.objects['sign_tienda']
+    import re
+    hidden_by_growth = [o for o in s.objects if re.search(r'_15(_|$|\.)', o.name) or o.name.startswith(('bld_6', 'ledge_6'))]
+    was_hidden = {o.name: o.hide_render for o in hidden_by_growth}
+    cam = camera((12.5, -8.6, 1.6), (12.5, 2.0, 2.6), lens=22)
+    w = s.world.node_tree; night_col = w.nodes['Background'].inputs['Color'].links[0].from_socket
+    os.makedirs(os.path.join(OUT, 'evolucion'), exist_ok=True)
+    only = arg('--only')
+    for name, lit, sun, props in EVOLUCION:
+        if only and name not in only.split(','): continue
+        for k, objs in P.items():
+            for o in objs: o.hide_render = k not in props
+        old_sign.hide_render = bool(props & {'sign2', 'piso2'})
+        for o in hidden_by_growth: o.hide_render = was_hidden[o.name] or ('piso2' in props and not o.name.startswith('bld_6'))
+        set_state(['tienda'] if lit else [], 1.0 if sun is not None else 0.0)
+        for notes in notes_by_role.values():  # the notes go live on the web, never in the picture
+            for nobj in notes: nobj.hide_render = True
+        s.view_settings.exposure = {None: 0.0, 5: 0.0, 9: -0.9, 14: -1.7}.get(sun, 0.0)
+        if sun is not None:  # daylight: the sign's lamp is off
+            for S in sign_lights.values(): S.data.energy = 0
+        if sun is not None:
+            sky = w.nodes.get('sky') or w.nodes.new('ShaderNodeTexSky'); sky.name = 'sky'
+            sky.sun_elevation = math.radians(sun); sky.sun_rotation = math.radians(200)
+            link(w, sky.outputs['Color'], w.nodes['Background'].inputs['Color']); w.nodes['Background'].inputs['Strength'].default_value = 0.12
+            bpy.data.objects['haze'].hide_render = True
+        else:
+            link(w, night_col, w.nodes['Background'].inputs['Color']); bpy.data.objects['haze'].hide_render = False
+        s.render.filepath = os.path.join(OUT, 'evolucion', f'{name}.png')
+        bpy.ops.render.render(write_still=True); print('EVO', s.render.filepath)
+        mask_pass(s, cam, os.path.join(OUT, 'evolucion', f'{name}_mask.png'))
 
 def main():
     s = reset()
@@ -521,6 +600,8 @@ def main():
     os.makedirs(OUT, exist_ok=True)
     if '--save' in argv:
         set_state([]); bpy.ops.wm.save_as_mainfile(filepath=os.path.join(OUT, 'street.blend')); return
+    if '--evolucion' in argv:
+        evolucion(s, hexa); return
     only = arg('--only')
     for name, st in STILLS.items():
         if only and name not in only.split(','): continue

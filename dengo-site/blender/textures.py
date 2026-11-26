@@ -134,4 +134,51 @@ screen('screen_colegio', 'DENGO · Colegio', [('Matemática', '88'), ('Lenguaje'
 screen('screen_farmacia', 'DENGO · Analista IA', [('¿Qué me deja más?', ''), ('Medicamentos', '41 %'), ('Higiene', '27 %'), ('Bebidas', '18 %')], 'Respuesta', (30, 122, 58))
 interior('interior_farmacia', 6, (240, 250, 255))
 interior('interior_generic', 3, (255, 200, 140))
+# ── evolution of La Bendición («Así crece un negocio con DENGO»): posters and the renewed sign
+def poster(name, bg, lines, qr=False, size=(1024, 1400)):
+    W, H = size
+    img = Image.new('RGB', (W, H), bg); d = ImageDraw.Draw(img)
+    d.rectangle((18, 18, W - 19, H - 19), outline='#222222', width=8)
+    y = 70
+    for txt, fn, sz, col in lines:
+        f = font(fn, sz)
+        while d.textlength(txt, font=f) > W - 140:
+            sz -= 4; f = font(fn, sz)
+        text_center(d, (60, y, W - 60, y + sz * 1.25), txt, f, col, shadow=(4, 5, '#00000055'))
+        y += int(sz * 1.35)
+    if qr:  # a coupon code drawn as a QR-like block (illustrative, not scannable)
+        q = 21; cell = 26; ox = (W - q * cell) // 2; oy = y + 30
+        d.rectangle((ox - 26, oy - 26, ox + q * cell + 26, oy + q * cell + 26), fill='white')
+        grid = rng.random((q, q)) > 0.52
+        for (fx, fy) in ((0, 0), (q - 7, 0), (0, q - 7)):
+            grid[fy:fy + 7, fx:fx + 7] = False
+            for k in range(7):
+                for j in range(7):
+                    if k in (0, 6) or j in (0, 6) or (2 <= k <= 4 and 2 <= j <= 4): grid[fy + k, fx + j] = True
+        for yy in range(q):
+            for xx in range(q):
+                if grid[yy, xx]: d.rectangle((ox + xx * cell, oy + yy * cell, ox + xx * cell + cell - 1, oy + yy * cell + cell - 1), fill='#111111')
+    return grunge(img, .08)
+
+poster('wall_promo', '#FFF3D6', [('PROMO', 'anton.ttf', 220, '#B3261E'), ('DE LA SEMANA', 'anton.ttf', 120, '#1E4A8F'),
+       ('Escaneá tu cupón', 'pacifico.ttf', 96, '#7A2E1E')], qr=True).save(os.path.join(OUT, 'wall_promo.png'))
+poster('wall_fel', '#FFFFFF', [('FACTURA', 'anton.ttf', 150, '#18485F'), ('ELECTRÓNICA', 'anton.ttf', 150, '#18485F'),
+       ('Pedí la tuya · FEL', 'alfaslab.ttf', 90, '#1E7A3A')], size=(1024, 640)).save(os.path.join(OUT, 'wall_fel.png'))
+poster('wall_pedidos', '#1E4A8F', [('PEDÍ EN LÍNEA', 'anton.ttf', 170, '#F2C230'), ('y pasá a traer', 'pacifico.ttf', 120, '#FFFFFF'),
+       ('o te lo llevamos', 'alfaslab.ttf', 90, '#FFF3D6')], size=(1400, 800)).save(os.path.join(OUT, 'wall_pedidos.png'))
+# renewed sign: same name, fresh paint, wider (no wear)
+W, H = 3072, 640
+img = Image.new('RGB', (W, H), '#F2C230'); d = ImageDraw.Draw(img)
+d.rectangle((14, 14, W - 15, H - 15), outline='#1E4A8F', width=16)
+text_center(d, (80, 40, W - 80, 250), 'TIENDA Y ABARROTES', font('anton.ttf', 150), '#B3261E', shadow=(7, 8, '#5a1310'))
+text_center(d, (80, 240, W - 80, 600), 'La Bendición', font('pacifico.ttf', 210), '#1E4A8F', shadow=(7, 8, '#5a1310'))
+img.save(os.path.join(OUT, 'sign_tienda_v2.png'))
+# the long sign once the shop took the lot next door (12.6 x 1.3 m)
+W, H = 4096, 422
+img = Image.new('RGB', (W, H), '#F2C230'); d = ImageDraw.Draw(img)
+d.rectangle((12, 12, W - 13, H - 13), outline='#1E4A8F', width=14)
+text_center(d, (60, 30, 1300, H - 30), 'TIENDA Y', font('anton.ttf', 170), '#B3261E', shadow=(6, 7, '#5a1310'))
+text_center(d, (1200, 0, 2900, H - 20), 'La Bendición', font('pacifico.ttf', 230), '#1E4A8F', shadow=(6, 7, '#5a1310'))
+text_center(d, (2800, 30, W - 60, H - 30), 'ABARROTES', font('anton.ttf', 170), '#B3261E', shadow=(6, 7, '#5a1310'))
+img.save(os.path.join(OUT, 'sign_tienda_grande.png'))
 print('texturas generadas en', OUT)

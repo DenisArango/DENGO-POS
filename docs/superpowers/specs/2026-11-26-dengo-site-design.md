@@ -93,6 +93,21 @@ Guion (el scroll avanza la historia):
 
 Al entrar, antes del scroll, la escena se mueve sola unos segundos (el hexágono girando, notas meciéndose, una luz parpadeando): es el «video al entrar».
 
+## Portada v2 — «como un video» (decidido con Denis, 26-nov, tras ver la v1)
+
+La v1 (fotos clave con parallax) se sintió estática. Denis eligió **video de Blender controlado por el scroll** (secuencia de cuadros, sin pasada IA porque parpadea; se acepta el look de render 3D a cambio de fluidez). Guion de cámara continuo:
+
+1. **Llegada desde el aire:** la cámara empieza arriba mirando el barrio desde lo alto y baja suavemente hasta quedar **de frente a la calle**.
+2. **Vista frontal:** se ven todos los lugares lado a lado, cada uno con **sus notas flotando arriba** (la acera de enfrente no estorba).
+3. **Por cada lugar:** la cámara **se acerca** (notas aún arriba) → el **hexágono llega, recoge las notas** (vuelan hacia él) → gira y suelta una **pantalla flotante con el sistema** frente al lugar (captura del sistema con datos demo) → **el lugar se enciende** (luces, rótulo, interior) → la cámara **se aleja** a la vista frontal y pasa al siguiente.
+4. **Amanece** con toda la calle encendida.
+
+**Reloj de la historia:** sobre el video, un reloj marca la hora de cada momento («7:40 p. m. — …» hasta «6:00 a. m. — Amanece»), para que el visitante sepa dónde va.
+
+**Parte de abajo:** se rehace con el estilo **«Nomenclatura»** (la 2.ª opción de la decisión visual): fondo crema con plano de cuadrícula de la ciudad, placas esmaltadas azul marino con remaches, tipografía Barlow Semi Condensed + Hanken Grotesk. Es un **recorrido por las soluciones** como direcciones; al terminar la calle (amanecer) la página pasa del barrio de noche al plano de día. Se quitan las tarjetas de colores.
+
+Antes del render completo se le muestra a Denis una **vista previa en video a baja calidad** para aprobar movimiento y tiempos.
+
 ## Cómo se ve realista en PC y ligera en celular (decidido con Denis)
 
 - **La calle se renderiza antes, no en el navegador.** Escena en **Blender 5.3** (instalado en la PC de Denis, render con la RTX 4070 vía OptiX), con modelos y texturas **CC0** (Poly Haven, ambientCG; licencia libre, sin atribución obligatoria). El recorrido se exporta **cuadro por cuadro** y el scroll avanza la secuencia de imágenes (técnica de las páginas de producto de Apple).

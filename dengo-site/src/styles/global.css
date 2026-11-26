@@ -1,0 +1,108 @@
+/* «Noche de barrio» — dengogt.com. One world: deep night blue ground, sodium light, sign orange, lime-wash cream lightboxes. */
+@import '@fontsource/anton/400.css';
+@import '@fontsource/caveat/600.css';
+@import '@fontsource-variable/source-sans-3';
+
+:root {
+  --noche: #0e2a38;
+  --noche-hondo: #081a24;
+  --noche-alto: #163a4c;
+  --sodio: #e9a24b;
+  --rotulo: #d87f53;
+  --rotulo-hondo: #b5523a;
+  --cal: #f4f1e0;
+  --cal-sombra: #ddd6bd;
+  --tinta: #10232e;
+  --tinta-suave: #3c5361;
+  --texto: #ece6d2;
+  --texto-suave: #b9c3c4;
+  --amarillo: #f2c230;
+  --rojo: #b3261e;
+  --verde: #1f5e3a;
+  --azul-rotulo: #1e4a8f;
+
+  --f-rotulo: 'Anton', 'Arial Narrow', sans-serif;
+  --f-texto: 'Source Sans 3 Variable', 'Segoe UI', sans-serif;
+  --f-mano: 'Caveat', cursive;
+
+  --gutter: clamp(1rem, 4vw, 3rem);
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  color-scheme: dark;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; scroll-padding-top: 5rem; }
+body {
+  margin: 0;
+  background: var(--noche-hondo);
+  color: var(--texto);
+  font: 400 1.0625rem/1.6 var(--f-texto);
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+}
+img, picture, canvas, svg { display: block; max-width: 100%; }
+h1, h2, h3 { font-family: var(--f-rotulo); font-weight: 400; line-height: 1.02; letter-spacing: 0.005em; text-wrap: balance; margin: 0; }
+p { margin: 0; text-wrap: pretty; }
+a { color: inherit; text-underline-offset: 0.2em; text-decoration-thickness: 0.08em; }
+
+::selection { background: var(--sodio); color: var(--tinta); }
+:focus-visible { outline: 3px solid var(--sodio); outline-offset: 3px; border-radius: 2px; }
+html { scrollbar-color: var(--noche-alto) var(--noche-hondo); scrollbar-width: thin; }
+::-webkit-scrollbar { width: 10px; }
+::-webkit-scrollbar-track { background: var(--noche-hondo); }
+::-webkit-scrollbar-thumb { background: var(--noche-alto); border-radius: 10px; border: 2px solid var(--noche-hondo); }
+
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+.skip { position: absolute; left: 1rem; top: -4rem; z-index: 100; background: var(--cal); color: var(--tinta); padding: 0.6rem 1rem; font-weight: 700; }
+.skip:focus { top: 1rem; }
+
+/* ── lightbox: back-lit acrylic sign box with a black frame, hung from two cables */
+.caja-luz {
+  --luz: 1;
+  position: relative;
+  background: linear-gradient(180deg, #fffdf2 0%, var(--cal) 55%, var(--cal-sombra) 100%);
+  color: var(--tinta);
+  border: 6px solid #0b0f12;
+  border-radius: 4px;
+  padding: clamp(1.25rem, 3vw, 2rem);
+  box-shadow:
+    0 0 0 1px rgba(255, 255, 255, 0.06),
+    0 18px 40px -12px rgba(0, 0, 0, 0.7),
+    0 0 calc(70px * var(--luz)) calc(6px * var(--luz)) rgba(233, 162, 75, calc(0.32 * var(--luz)));
+  filter: brightness(calc(0.62 + 0.38 * var(--luz)));
+  transition: filter 700ms var(--ease-out), box-shadow 700ms var(--ease-out);
+}
+.caja-luz::before, .caja-luz::after {
+  content: ''; position: absolute; bottom: 100%; width: 2px; height: 40vh; background: linear-gradient(#000 0, #1b1f22 100%);
+  margin-bottom: 6px;
+}
+.caja-luz::before { left: 14%; }
+.caja-luz::after { right: 14%; }
+.caja-luz h1, .caja-luz h2 { color: var(--tinta); }
+
+/* ── painted sign buttons */
+.rotulo {
+  display: inline-flex; align-items: center; gap: 0.6em;
+  font: 400 1.15rem/1 var(--f-rotulo); letter-spacing: 0.03em; text-transform: uppercase; text-decoration: none;
+  padding: 0.85em 1.2em 0.8em;
+  background: var(--rotulo-hondo); color: #fff8ec;
+  border: 3px solid #0b0f12; border-radius: 3px;
+  box-shadow: 0 10px 24px -10px rgba(181, 82, 58, 0.9), inset 0 -3px 0 rgba(0, 0, 0, 0.18);
+  transition: transform 220ms var(--ease-out), box-shadow 220ms var(--ease-out), background-color 220ms;
+}
+.rotulo:hover { background: #c45d41; transform: translateY(-2px); box-shadow: 0 16px 30px -10px rgba(216, 127, 83, 1), inset 0 -3px 0 rgba(0, 0, 0, 0.18); }
+.rotulo:active { transform: translateY(0); }
+.rotulo svg { width: 1.1em; height: 1.1em; }
+.rotulo--claro { background: var(--cal); color: var(--tinta); box-shadow: 0 10px 24px -12px rgba(0, 0, 0, 0.8), inset 0 -3px 0 rgba(0, 0, 0, 0.1); }
+.rotulo--claro:hover { background: #fffbe9; box-shadow: 0 16px 30px -12px rgba(233, 162, 75, 0.7), inset 0 -3px 0 rgba(0, 0, 0, 0.1); }
+.rotulo--wa { background: #1f6f4a; }
+.rotulo--wa:hover { background: #24835a; box-shadow: 0 16px 30px -10px rgba(37, 211, 102, 0.45), inset 0 -3px 0 rgba(0, 0, 0, 0.18); }
+
+/* painted opening-hours style status strip */
+.horario { display: inline-block; font: 400 0.8rem/1 var(--f-rotulo); letter-spacing: 0.08em; text-transform: uppercase; padding: 0.35em 0.6em 0.3em; border: 2px solid currentColor; border-radius: 2px; }
+.horario--abierto { color: #2f8a57; }
+.horario--pronto { color: var(--rotulo-hondo); }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition-duration: 1ms !important; animation-duration: 1ms !important; animation-iteration-count: 1 !important; }
+}

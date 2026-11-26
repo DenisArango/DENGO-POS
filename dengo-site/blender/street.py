@@ -6,7 +6,7 @@
 Needs: python blender/assets.py (CC0 models/textures), python blender/textures.py (signs/notes).
 Street runs along +X. Facades on the north side (y = 2) face -Y; the road is y in [-7, 0].
 """
-import bpy, math, os, sys, random
+import json, bpy, math, os, sys, random
 from mathutils import Vector
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -589,6 +589,101 @@ def evolucion(s, hexa):
         bpy.ops.render.render(write_still=True); print('EVO', s.render.filepath)
         mask_pass(s, cam, os.path.join(OUT, 'evolucion', f'{name}_mask.png'))
 
+# ───────────────────────── homepage keyframes («La calle que se enciende»)
+# One photo per moment of the story; the web crossfades them and moves the camera inside each one
+# with its depth map. Hexagon and notes are NOT rendered: the browser draws them live, using keys.json.
+ORDER = ['tienda', 'oficina', 'restaurante', 'colegio', 'farmacia']
+
+def stop_cams(role):
+    X = STOP_X[role]
+    tall = {'colegio': (8, 3.6, 26), 'oficina': (6.5, 3.4, 28)}.get(role, (6, 3.0, 30))
+    h = ((X - tall[0], -5.8, 1.7), (X, 2.0, tall[1]), tall[2])
+    # phone: closer and a little to the right, so the pole at X-1.5 stays out of the frame
+    v = ((X + 2.0, -4.8, 1.5), (X + 0.3, 2.0, 2.7 if role != 'colegio' else 3.3), 22 if role != 'colegio' else 19)
+    return h, v
+
+def keyframes():
+    keys = [dict(id='intro', lit=[], cam_h=((-8, -6.2, 1.9), (30, 2.5, 4.2), 32), cam_v=((-4, -6.4, 1.7), (14, 2.0, 2.4), 20),
+                 hexa=(26, -3.0, 10.5), dawn=0.0)]
+    done = []
+    for role in ORDER:
+        h, v = stop_cams(role); X = STOP_X[role]
+        keys.append(dict(id=f'{role}_off', stop=role, lit=list(done), cam_h=h, cam_v=v, hexa=(X + 2.5, -1.8, 7.2), dawn=0.0))
+        done.append(role)
+        keys.append(dict(id=f'{role}_on', stop=role, lit=list(done), cam_h=h, cam_v=v, hexa=(X + 2.5, -1.8, 7.2), dawn=0.0))
+    keys.append(dict(id='amanecer', lit=list(done), cam_h=((53, -4.2, 1.8), (68, 1.2, 3.4), 30), cam_v=((58, -6.0, 1.7), (68, 1.5, 2.5), 20),
+                     hexa=(66, -1.0, 6.4), dawn=1.0))
+    return keys
+
+def fov_v(lens, w, h):
+    """Vertical field of view (radians) for Blender's AUTO sensor fit with a 36 mm sensor."""
+    if w >= h: return 2 * math.atan(math.tan(math.atan(18 / lens)) * h / w)
+    return 2 * math.atan(18 / lens)
+
+def depth_pass(s, cam, path):
+    """Inverse depth (white = near, black = sky) for the 2.5D parallax in the browser."""
+    m = bpy.data.materials.get('depth_override')
+    if not m:
+        m = bpy.data.materials.new('depth_override'); m.use_nodes = True
+        nt = m.node_tree; n = nt.nodes; n.remove(n['Principled BSDF'])
+        cd = n.new('ShaderNodeCameraData'); dv = n.new('ShaderNodeMath'); dv.operation = 'DIVIDE'; dv.inputs[0].default_value = 4.0
+        link(nt, cd.outputs['View Z Depth'], dv.inputs[1])
+        cl = n.new('ShaderNodeClamp'); link(nt, dv.outputs['Value'], cl.inputs['Value'])
+        em = n.new('ShaderNodeEmission'); link(nt, cl.outputs['Result'], em.inputs['Strength']); em.inputs['Color'].default_value = (1, 1, 1, 1)
+        link(nt, em.outputs['Emission'], n['Material Output'].inputs['Surface'])
+    vl = s.view_layers[0]; world = s.world; comp = s.render.use_compositing; dof = cam.data.dof.use_dof
+    samples = s.cycles.samples; view, expo = s.view_settings.view_transform, s.view_settings.exposure
+    haze = bpy.data.objects['haze']; haze_h = haze.hide_render
+    vl.material_override = m; s.world = None; s.render.use_compositing = False; cam.data.dof.use_dof = False
+    s.cycles.samples = 8; s.view_settings.view_transform = 'Standard'; s.view_settings.exposure = 0.0; haze.hide_render = True
+    s.render.filepath = path; bpy.ops.render.render(write_still=True); print('DEPTH', path)
+    vl.material_override = None; s.world = world; s.render.use_compositing = comp; cam.data.dof.use_dof = dof
+    s.cycles.samples = samples; s.view_settings.view_transform = view; s.view_settings.exposure = expo; haze.hide_render = haze_h
+
+def keys_mode(s, hexa):
+    for o in [hexa] + list(hexa.children_recursive): o.hide_render = True
+    orients = arg('--orient', 'horizontal,vertical').split(',')
+    only = arg('--only')
+    w_full, h_full = s.render.resolution_x, s.render.resolution_y
+    notes = []
+    for role, objs in notes_by_role.items():
+        for o in objs:
+            # plane() bakes the transform into the mesh, so export the quad itself (world corners + UVs, face loop order)
+            me = o.data; uv = me.uv_layers.active.data; face = me.polygons[0]
+            corners = [list(o.matrix_world @ me.vertices[me.loops[li].vertex_index].co) for li in face.loop_indices]
+            uvs = [list(uv[li].uv) for li in face.loop_indices]
+            notes.append(dict(role=role, tex=o.name[len('note_'):], corners=corners, uvs=uvs))
+    keys = keyframes()
+    w = s.world.node_tree; night_col = w.nodes['Background'].inputs['Color'].links[0].from_socket
+    for orient in orients:
+        if orient == 'vertical': s.render.resolution_x, s.render.resolution_y = min(w_full, h_full), max(w_full, h_full)
+        else: s.render.resolution_x, s.render.resolution_y = max(w_full, h_full), min(w_full, h_full)
+        out = os.path.join(OUT, 'keys', orient); os.makedirs(out, exist_ok=True)
+        meta = dict(width=s.render.resolution_x, height=s.render.resolution_y, notes=notes, keys=[])
+        for k in keys:
+            loc, target, lens = k['cam_v' if orient == 'vertical' else 'cam_h']
+            meta['keys'].append(dict(id=k['id'], stop=k.get('stop'), lit=k['lit'], camera=dict(position=list(loc), target=list(target), lens=lens,
+                                     fov=math.degrees(fov_v(lens, s.render.resolution_x, s.render.resolution_y))), hexa=list(k['hexa'])))
+            if only and k['id'] not in only.split(','): continue
+            set_state(k['lit'], k['dawn'])
+            for objs in notes_by_role.values():
+                for o in objs: o.hide_render = True
+            if k['dawn']:
+                sky = w.nodes.get('sky') or w.nodes.new('ShaderNodeTexSky'); sky.name = 'sky'
+                sky.sun_elevation = math.radians(4); sky.sun_rotation = math.radians(70)
+                link(w, sky.outputs['Color'], w.nodes['Background'].inputs['Color']); w.nodes['Background'].inputs['Strength'].default_value = 0.12
+                bpy.data.objects['haze'].hide_render = True
+            else:
+                link(w, night_col, w.nodes['Background'].inputs['Color']); bpy.data.objects['haze'].hide_render = False
+            cam = camera(loc, target, lens)
+            s.render.filepath = os.path.join(out, f"{k['id']}.png")
+            bpy.ops.render.render(write_still=True); print('KEY', s.render.filepath)
+            mask_pass(s, cam, os.path.join(out, f"{k['id']}_mask.png"))
+            depth_pass(s, cam, os.path.join(out, f"{k['id']}_depth.png"))
+        with open(os.path.join(out, 'keys.json'), 'w', encoding='utf-8') as f:
+            json.dump(meta, f, indent=1, ensure_ascii=False)
+        print('KEYS', os.path.join(out, 'keys.json'))
+
 def main():
     s = reset()
     w_res, h_res = map(int, arg('--res', '1920x1080').split('x'))
@@ -600,6 +695,8 @@ def main():
     os.makedirs(OUT, exist_ok=True)
     if '--save' in argv:
         set_state([]); bpy.ops.wm.save_as_mainfile(filepath=os.path.join(OUT, 'street.blend')); return
+    if '--keys' in argv:
+        keys_mode(s, hexa); return
     if '--evolucion' in argv:
         evolucion(s, hexa); return
     only = arg('--only')

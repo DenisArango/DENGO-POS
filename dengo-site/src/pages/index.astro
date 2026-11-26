@@ -1,10 +1,173 @@
 ---
 import Base from '../layouts/Base.astro'
-import { SITE } from '../content/site'
+import Street from '../components/Street.astro'
+import Icon from '../components/Icon.astro'
+import { SITE, SOLUCIONES } from '../content/site'
+import { whatsappUrl } from '../lib/whatsapp'
+
+// each solution gets its own hand-painted sign colours, like the signs on the street
+const PINTURA = [
+  ['#F2C230', '#B3261E'], ['#E9E4D8', '#18485F'], ['#B3261E', '#FFF3D6'], ['#1E4A8F', '#F2C230'],
+  ['#D87F53', '#FFF8EC'], ['#1F5E3A', '#FFFFFF'], ['#FFFFFF', '#1E7A3A'],
+]
+const ETAPAS = [
+  { id: '1_cuaderno', titulo: 'El cuaderno', texto: 'Las ventas se anotan a mano y el inventario se cuenta a ojo. Al cerrar, nadie sabe bien cuánto quedó.', enlaces: [] as string[] },
+  { id: '2_caja', titulo: 'La caja', texto: 'Entra el punto de venta: cada venta queda registrada, el inventario se descuenta solo y el cierre de caja cuadra.', enlaces: ['punto-de-venta'] },
+  { id: '3_factura', titulo: 'Factura y promociones', texto: 'La factura electrónica sale desde la misma caja, y una página con tu marca anuncia las promociones con cupones que se canjean en caja.', enlaces: ['facturacion-fel', 'paginas-web'] },
+  { id: '4_pedidos', titulo: 'Pedidos en línea', texto: 'Tus clientes arman su pedido en un portal con tu marca; tú lo recibes en orden y ellos pasan a traer.', enlaces: ['portales-de-pedidos'] },
+  { id: '5_crece', titulo: 'Crece', texto: 'Cuando el negocio crece, el sistema crece con él: otra sucursal, el mismo inventario y los mismos reportes.', enlaces: ['punto-de-venta'] },
+]
+const nombre = (slug: string) => SOLUCIONES.find((s) => s.slug === slug)!.nombre
 ---
 <Base>
-  <main>
-    <h1>{SITE.nombre}</h1>
-    <p>{SITE.lema}</p>
-  </main>
+  <link slot="head" rel="preload" as="image" href="/calle/horizontal-medio/intro.avif" type="image/avif" media="(orientation: landscape)" />
+  <link slot="head" rel="preload" as="image" href="/calle/vertical-medio/intro.avif" type="image/avif" media="(orientation: portrait)" />
+
+  <Street />
+
+  <section class="soluciones" id="soluciones" aria-labelledby="sol-titulo">
+    <div class="sol-cabeza">
+      <h2 id="sol-titulo">Un rótulo para cada problema</h2>
+      <p>Esto es lo que construimos hoy. Si tu problema no está aquí, también lo construimos.</p>
+    </div>
+    <ul class="rotulos">
+      {SOLUCIONES.map((s, i) => (
+        <li style={`--fondo:${PINTURA[i % PINTURA.length][0]};--letra:${PINTURA[i % PINTURA.length][1]};--ancho:${Math.max(14, s.nombre.length + 8)}`}>
+          <a href={`/soluciones/${s.slug}`}>
+            <span class="sol-nombre">{s.nombre}</span>
+            <span class="sol-resumen">{s.resumen}</span>
+            <span class={`horario ${s.estado === 'disponible' ? 'horario--abierto' : 'horario--pronto'}`}>{s.estado === 'disponible' ? 'Abierto' : 'En desarrollo'}</span>
+          </a>
+        </li>
+      ))}
+    </ul>
+  </section>
+
+  <section class="evolucion" aria-labelledby="evo-titulo">
+    <div class="evo-cabeza">
+      <h2 id="evo-titulo">Así crece un negocio con DENGO</h2>
+      <p>Un camino posible, ilustrado con una tienda inventada: La Bendición.</p>
+    </div>
+    <div class="evo-cuerpo">
+      <div class="evo-marco" data-activa="0" aria-hidden="true">
+        {ETAPAS.map((e, i) => (
+          <picture data-i={i}>
+            <source media="(max-width: 720px)" srcset={`/evolucion/${e.id}-800.avif`} type="image/avif" />
+            <source srcset={`/evolucion/${e.id}.avif`} type="image/avif" />
+            <img src={`/evolucion/${e.id}.webp`} alt="" width="1600" height="900" loading="lazy" decoding="async" />
+          </picture>
+        ))}
+      </div>
+      <ol class="evo-pasos">
+        {ETAPAS.map((e, i) => (
+          <li data-i={i}>
+            <h3>{e.titulo}</h3>
+            <p>{e.texto}</p>
+            {e.enlaces.length > 0 && (
+              <p class="evo-enlaces">{e.enlaces.map((slug) => <a href={`/soluciones/${slug}`}>{nombre(slug)} <Icon name="arrow" /></a>)}</p>
+            )}
+          </li>
+        ))}
+      </ol>
+    </div>
+  </section>
+
+  <section class="confian" aria-labelledby="confian-titulo">
+    <h2 id="confian-titulo">Confían en nosotros</h2>
+    <ul>
+      {SITE.clientes.map((c) => (
+        <li><img src={c.logo} alt={c.nombre} width="220" height="90" loading="lazy" /></li>
+      ))}
+    </ul>
+  </section>
+
+  <section class="cierre" aria-labelledby="cierre-titulo">
+    <div class="caja-luz">
+      <h2 id="cierre-titulo">¿Cuál es tu problema?</h2>
+      <p>Cuéntanos cómo trabaja tu negocio. Te respondemos con una propuesta a la medida.</p>
+      <div class="acciones">
+        <a class="rotulo" href="/cotizar">Cotiza tu solución <Icon name="arrow" /></a>
+        <a class="rotulo rotulo--wa" href={whatsappUrl('Hola DENGO, quiero cotizar una solución.')} rel="noopener" target="_blank"><Icon name="whatsapp" />{SITE.contacto.whatsappLabel}</a>
+      </div>
+    </div>
+  </section>
 </Base>
+
+<script>
+  // evolution: the photo frame follows the step in the middle of the screen
+  const marco = document.querySelector<HTMLElement>('.evo-marco')
+  const pasos = document.querySelectorAll<HTMLElement>('.evo-pasos li')
+  if (marco) {
+    document.documentElement.classList.add('evo-js')
+    const io = new IntersectionObserver((es) => {
+      for (const e of es) if (e.isIntersecting) {
+        marco.dataset.activa = (e.target as HTMLElement).dataset.i!
+        pasos.forEach((p) => p.classList.toggle('activa', p === e.target))
+      }
+    }, { rootMargin: '-48% 0px -48% 0px' })
+    pasos.forEach((p) => io.observe(p))
+  }
+</script>
+
+<style>
+  section:not(.calle) { padding: clamp(4rem, 10vw, 8rem) var(--gutter); }
+  .soluciones { background: var(--noche); }
+  .sol-cabeza, .evo-cabeza { max-width: 44rem; margin-bottom: clamp(2rem, 5vw, 3.5rem); }
+  .sol-cabeza h2, .evo-cabeza h2, .confian h2 { font-size: clamp(2.2rem, 5vw, 4rem); color: var(--cal); }
+  .sol-cabeza p, .evo-cabeza p { margin-top: 1rem; font-size: 1.15rem; color: var(--texto-suave); }
+
+  /* the solutions as a row of painted shop signs of different widths */
+  .rotulos { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 1.1rem; }
+  .rotulos li { flex: var(--ancho) 1 calc(var(--ancho) * 1ch); min-width: min(100%, 17rem); }
+  .rotulos a {
+    position: relative; display: grid; gap: 0.6rem; align-content: start; height: 100%;
+    padding: 1.4rem 1.5rem 1.3rem; text-decoration: none;
+    background: var(--fondo); color: var(--letra);
+    border: 5px solid #0b0f12; border-radius: 3px;
+    box-shadow: 0 22px 40px -22px rgba(0, 0, 0, 0.85);
+    transition: transform 260ms var(--ease-out), box-shadow 260ms var(--ease-out), filter 260ms;
+    filter: brightness(0.9) saturate(0.92);
+  }
+  .rotulos a:hover, .rotulos a:focus-visible { transform: translateY(-4px); filter: none; box-shadow: 0 30px 50px -24px rgba(0, 0, 0, 0.9); }
+  .sol-nombre { font: 400 clamp(1.7rem, 3vw, 2.4rem)/1 var(--f-rotulo); text-transform: uppercase; letter-spacing: 0.01em; }
+  .sol-resumen { font-size: 1.02rem; line-height: 1.45; max-width: 52ch; }
+  .rotulos .horario { justify-self: start; margin-top: 0.4rem; color: var(--letra); }
+
+  /* evolution: sticky photo, steps scrolling beside it */
+  .evolucion { background: var(--noche-hondo); }
+  .evo-cuerpo { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: clamp(1.5rem, 4vw, 4rem); align-items: start; }
+  .evo-marco { position: sticky; top: 5.5rem; aspect-ratio: 16 / 9; border: 6px solid #0b0f12; border-radius: 3px; overflow: hidden; background: var(--noche); box-shadow: 0 30px 60px -30px rgba(0, 0, 0, 0.9); }
+  .evo-marco picture { position: absolute; inset: 0; opacity: 0; transition: opacity 900ms var(--ease-out), transform 1400ms var(--ease-out); transform: scale(1.04); }
+  .evo-marco picture img { width: 100%; height: 100%; object-fit: cover; }
+  .evo-marco picture[data-i='0'] { opacity: 1; transform: none; }
+  :global(html.evo-js) .evo-marco picture[data-i='0'] { opacity: 0; transform: scale(1.04); }
+  .evo-marco[data-activa='0'] picture[data-i='0'], .evo-marco[data-activa='1'] picture[data-i='1'], .evo-marco[data-activa='2'] picture[data-i='2'],
+  .evo-marco[data-activa='3'] picture[data-i='3'], .evo-marco[data-activa='4'] picture[data-i='4'] { opacity: 1 !important; transform: none !important; }
+  .evo-pasos { list-style: none; margin: 0; padding: 0; counter-reset: etapa; }
+  .evo-pasos li { min-height: 62vh; display: grid; align-content: center; gap: 0.75rem; padding-block: 2rem; opacity: 0.45; transition: opacity 500ms var(--ease-out); }
+  :global(html:not(.evo-js)) .evo-pasos li, .evo-pasos li.activa { opacity: 1; }
+  .evo-pasos h3 { font-size: clamp(1.8rem, 3.4vw, 2.8rem); color: var(--cal); }
+  .evo-pasos p { color: var(--texto-suave); font-size: 1.1rem; max-width: 44ch; }
+  .evo-enlaces { display: flex; flex-wrap: wrap; gap: 0.5rem 1.25rem; }
+  .evo-enlaces a { display: inline-flex; align-items: center; gap: 0.35rem; color: var(--sodio); font-weight: 650; text-decoration: none; }
+  .evo-enlaces a:hover { text-decoration: underline; }
+  .evo-enlaces svg { width: 16px; height: 16px; }
+
+  .confian { background: var(--noche); display: grid; gap: 2rem; justify-items: start; }
+  .confian h2 { font-size: clamp(1.8rem, 3.5vw, 2.6rem); }
+  .confian ul { list-style: none; margin: 0; padding: 0; display: flex; gap: 1.5rem; }
+  .confian li { background: var(--cal); padding: 1.1rem 1.6rem; border: 5px solid #0b0f12; border-radius: 3px; }
+  .confian img { height: 70px; width: auto; }
+
+  .cierre { background: radial-gradient(ellipse at 30% 40%, #173c4f 0%, var(--noche-hondo) 65%); padding-top: clamp(7rem, 14vw, 11rem) !important; }
+  .cierre .caja-luz { max-width: 40rem; }
+  .cierre h2 { font-size: clamp(2.4rem, 5vw, 4rem); }
+  .cierre p { margin-top: 1rem; font-size: 1.15rem; color: var(--tinta-suave); }
+  .acciones { display: flex; flex-wrap: wrap; gap: 0.75rem; margin-top: 1.5rem; }
+
+  @media (max-width: 860px) {
+    .evo-cuerpo { grid-template-columns: 1fr; }
+    .evo-marco { top: 4.5rem; z-index: 1; }
+    .evo-pasos li { min-height: 52vh; }
+  }
+</style>

@@ -5,3 +5,4 @@ blender/cache
 renders
 test-results
 playwright-report
+renders.log

@@ -47,3 +47,17 @@ test.describe('reducir movimiento', () => {
     expect(pidioManifiesto).toBe(false)
   })
 })
+
+test('la escena de la calle no tapa la sección siguiente', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto('/')
+  await expect(page.locator('html')).toHaveClass(/con-escena/, { timeout: 20_000 })
+  await page.evaluate(() => scrollTo(0, document.getElementById('soluciones')!.offsetTop))
+  await page.waitForTimeout(300)
+  const encima = await page.evaluate(() => {
+    const h = document.getElementById('sol-titulo')!.getBoundingClientRect()
+    const el = document.elementFromPoint(h.left + 10, h.top + h.height / 2)
+    return el?.id || el?.closest('[id]')?.id
+  })
+  expect(encima).toBe('sol-titulo')
+})

@@ -104,7 +104,9 @@ const pic = (id: string) => ({ h: `/calle/horizontal-medio/${id}`, v: `/calle/ve
   .tarjeta { position: relative; z-index: 1; }
 
   /* with the stage (JS + WebGL): one fixed scene, beats only carry the cards */
-  :global(html.con-escena) .escenario { display: block; position: sticky; top: 0; height: 100svh; margin-bottom: -100svh; z-index: 0; }
+  :global(html.con-escena) .escenario { display: block; position: sticky; top: 0; height: 100svh; z-index: 0; }
+  /* the beats slide up over the stage; the stage itself keeps its full height so it stops sticking where the street ends */
+  :global(html.con-escena) .escenario + .beat { margin-top: -100svh; }
   :global(html.con-escena) .escena { width: 100%; height: 100%; }
   :global(html.con-escena) .foto,
   :global(html.con-escena) .beat::after { display: none; }

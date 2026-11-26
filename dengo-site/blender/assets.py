@@ -60,9 +60,10 @@ def model(asset_id):
         save(inc['url'], os.path.join(base, rel))
 
 
-def hdri(asset_id):
+def hdri(asset_id, res='8k'):
+    # the night sky is seen directly behind the street: at 2k its trees came out blurry, so 8k
     fs = files(asset_id)
-    save(fs['hdri'][RES]['hdr']['url'], os.path.join(CACHE, 'hdri', f'{asset_id}.hdr'))
+    save(fs['hdri'][res]['hdr']['url'], os.path.join(CACHE, 'hdri', f'{asset_id}_{res}.hdr'))
 
 
 if __name__ == '__main__':

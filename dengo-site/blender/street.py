@@ -425,7 +425,7 @@ def hexagon():
 def atmosphere():
     w = bpy.data.worlds.new('world'); bpy.context.scene.world = w; w.use_nodes = True
     nt = w.node_tree; n = nt.nodes
-    env = n.new('ShaderNodeTexEnvironment'); env.image = img(os.path.join(CACHE, 'hdri', 'moonless_golf.hdr'))
+    env = n.new('ShaderNodeTexEnvironment'); env.image = img(os.path.join(CACHE, 'hdri', 'moonless_golf_8k.hdr'))
     tint = n.new('ShaderNodeMix'); tint.data_type = 'RGBA'; tint.blend_type = 'MULTIPLY'; tint.inputs['Factor'].default_value = 1.0
     link(nt, env.outputs['Color'], tint.inputs['A']); tint.inputs['B'].default_value = (0.35, 0.5, 1.0, 1)
     bg = n['Background']; link(nt, tint.outputs['Result'], bg.inputs['Color']); bg.inputs['Strength'].default_value = 0.45

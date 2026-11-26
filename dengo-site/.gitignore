@@ -1,0 +1,7 @@
+node_modules
+dist
+.astro
+blender/cache
+renders
+test-results
+playwright-report

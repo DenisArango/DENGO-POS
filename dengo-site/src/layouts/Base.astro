@@ -1,0 +1,27 @@
+---
+import { SITE } from '../content/site'
+
+interface Props { title?: string; description?: string; image?: string }
+const { title, description = SITE.lema, image = '/og/inicio.png' } = Astro.props
+const full = title ? `${title} · ${SITE.nombre}` : `${SITE.nombre} · ${SITE.lema}`
+const canonical = new URL(Astro.url.pathname, Astro.site)
+---
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{full}</title>
+    <meta name="description" content={description} />
+    <link rel="canonical" href={canonical} />
+    <link rel="icon" href="/brand/Logo_isotipo_icono_app_dengo.svg" type="image/svg+xml" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content={full} />
+    <meta property="og:description" content={description} />
+    <meta property="og:image" content={new URL(image, Astro.site)} />
+    <meta property="og:locale" content="es_GT" />
+  </head>
+  <body>
+    <slot />
+  </body>
+</html>

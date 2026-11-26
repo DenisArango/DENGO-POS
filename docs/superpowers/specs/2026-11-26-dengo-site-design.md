@@ -63,6 +63,7 @@ dengogt.com
 │   ├─ Restaurantes ........ EN DESARROLLO
 │   ├─ Gestión de colegios . EN DESARROLLO (notas, tareas, clases, chatbot de WhatsApp para papás)
 │   └─ Sistemas a la medida e IA  («¿no está tu problema? lo construimos»)
+│   + al final de Soluciones: «Así crece un negocio con DENGO» (aprobado por Denis, 26-nov)
 ├─ Nosotros
 └─ Cotizar
    + franja «Confían en nosotros» (Variedades Dayana)
@@ -104,6 +105,24 @@ Al entrar, antes del scroll, la escena se mueve sola unos segundos (el hexágono
 - **Primero pruebas de look (decidido con Denis):** antes de renderizar la secuencia completa se le muestran 3-4 imágenes de prueba de la calle para que apruebe el aspecto. Si los modelos CC0 no alcanzan una calle guatemalteca creíble, se completan con **texturas generadas por IA** (fachadas de colores, letreros inventados, sin marcas reales).
 - **Celular con su propia cámara vertical (decidido con Denis):** el recorrido se renderiza dos veces: una horizontal (PC) y otra encuadrada para pantalla vertical (celular), con la misma historia y las mismas paradas; la cámara de cada pasada se exporta para alinear el 3D en vivo.
 - **Todo se genera en código:** la escena de Blender se arma con **scripts de Python versionados** en el repo (para poder re-renderizar), las notas usan una tipografía manuscrita de licencia libre, las pantallas del sistema salen de capturas del **POS con la base demo**. Sin compras ni assets de pago.
+
+## «Así crece un negocio con DENGO» (aprobado por Denis, 26-nov)
+
+Bloque que va **después de las soluciones** (al final de la página Soluciones y como cierre del recorrido en Inicio, antes de «Cotiza»). Muestra **la misma tienda de la calle** en etapas, amarrada al scroll: la fachada se transforma en el mismo encuadre.
+
+1. **El cuaderno:** la tienda de noche, notas de problemas, ventas en cuaderno.
+2. **La caja:** entra el POS; la tienda se enciende, el inventario cuadra.
+3. **Factura y promociones:** FEL y su página con cupones; el rótulo se renueva.
+4. **Pedidos en línea:** el portal de pedidos; más movimiento en la acera.
+5. **Crece:** la tienda se amplía (segundo nivel o local de al lado) y se ve como negocio establecido.
+
+Reglas: es una **ilustración del camino posible**, no un caso real; nada de cifras inventadas («vendió 40 % más» está prohibido). La tienda es la ficticia «La Bendición»; Variedades Dayana solo aparece en la franja de clientes. Cada etapa enlaza a la solución que la hace posible. Se produce con la escena de Blender (variantes de la tienda) más la pasada fotográfica de IA.
+
+## Pasada fotográfica con IA local (decidido con Denis, 26-nov)
+
+Para que la calle se vea como foto y no como videojuego, cada render de Blender pasa por **ComfyUI local** (en `C:/denis/ai`, gratis y sin límite, en la RTX 4070): modelo **Juggernaut XL v9** (CreativeML OpenRAIL-M, uso comercial permitido) con **ControlNet union** de xinsir (Apache-2.0) en modo canny, que conserva la composición. Blender saca además una **máscara** de rótulos, pantallas, avisos e interiores; esas zonas se reponen desde el render para que las letras sean las reales (la IA inventa letras). El hexágono y las notas **no** pasan por la IA: van en vivo en el navegador. Scripts: `dengo-site/ai/comfy.py` y `ai/composite.py`; cada imagen guarda su JSON de procedencia (modelo, prompt, semilla).
+
+Riesgo conocido: aplicada cuadro por cuadro, la IA puede parpadear. Si al probar la secuencia parpadea, el recorrido usa **fotos clave por parada** (pasada IA) con transiciones de cámara 2.5D entre ellas, en lugar de cada cuadro.
 
 ## Fases (decidido con Denis)
 

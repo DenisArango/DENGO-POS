@@ -254,9 +254,10 @@ def building(x0, w, h, d, texture, tint, role):
         sh = place('rollershutter_door', (ox, FRONT - 0.05, oh + 0.2), scale=1.0)
         for s in sh: s.scale.x *= ow / 1.08; s.scale.z *= 0.35; s.location.z = oh - 0.75
         # painted sign above the opening + a small lamp that lights it when solved
-        sign = plane(f'sign_{role}', (ox, FRONT - 0.13, oh + 0.88), (min(w - 0.6, 5.6), 1.1), mat=image_mat(f'signm_{role}', os.path.join(gen, f'sign_{role}.png'), rough=0.7))
-        bpy.ops.object.light_add(type='SPOT', location=(ox, FRONT - 1.0, oh + 2.2))
-        S = bpy.context.object; S.data.energy = 0; S.data.color = (1, 0.8, 0.55); S.data.spot_size = math.radians(70); look_at(S, (ox, FRONT, oh + 0.9))
+        sz = min(oh + 0.88, h - 0.3 - 0.6)  # stays under the cornice ledge, which sticks out further
+        sign = plane(f'sign_{role}', (ox, FRONT - 0.23, sz), (min(w - 0.6, 5.6), 1.1), mat=image_mat(f'signm_{role}', os.path.join(gen, f'sign_{role}.png'), rough=0.7))
+        bpy.ops.object.light_add(type='SPOT', location=(ox, FRONT - 1.3, sz + 0.9))
+        S = bpy.context.object; S.data.energy = 0; S.data.color = (1, 0.8, 0.55); S.data.spot_size = math.radians(80); look_at(S, (ox, FRONT, sz))
         sign_lights[role] = S
         # floating handwritten notes above the place
         for i, nname in enumerate(NOTES[role]):
@@ -328,6 +329,8 @@ def building(x0, w, h, d, texture, tint, role):
     if role == 'restaurante' or (not role and random.random() < 0.3):
         aw = box(f'awn_{x0}', (x0 + w / 2, FRONT - 0.8, 2.98), (w - 0.8, 1.6, 0.04), pbr(f'awnm_{x0}', 'rusty_corrugated_iron', scale=0.6))
         aw.rotation_euler.x = math.radians(-9)
+        nt_ = bpy.data.objects.get(f'notice_{x0}')  # the awning would hide half the painted notice
+        if nt_: bpy.data.objects.remove(nt_, do_unlink=True)
     return body
 
 def street():
@@ -483,6 +486,22 @@ def camera(loc, target, lens=32):
     cam.data.dof.focus_distance = (Vector(target) - Vector(loc)).length
     return cam
 
+KEEP_PREFIXES = ('sign_', 'screen_', 'notice_')  # real lettering the AI pass must not repaint
+
+def mask_pass(s, cam, path):
+    """White where the scene has real lettering (signs, POS screens, wall notices), black elsewhere.
+    Quick Workbench render with flat object colours, same camera, no depth of field."""
+    eng, comp, dof = s.render.engine, s.render.use_compositing, cam.data.dof.use_dof
+    s.render.engine = 'BLENDER_WORKBENCH'; s.render.use_compositing = False; cam.data.dof.use_dof = False
+    sh = s.display.shading; sh.light = 'FLAT'; sh.color_type = 'OBJECT'
+    view = s.view_settings.view_transform; s.view_settings.view_transform = 'Standard'
+    for o in s.objects:
+        o.color = (1, 1, 1, 1) if o.name.startswith(KEEP_PREFIXES) else (0, 0, 0, 1)
+    world_col = s.world.color[:]; s.world.color = (0, 0, 0)
+    s.render.filepath = path; bpy.ops.render.render(write_still=True); print('MASK', path)
+    s.render.engine, s.render.use_compositing, cam.data.dof.use_dof = eng, comp, dof
+    s.view_settings.view_transform = view; s.world.color = world_col
+
 # ───────────────────────── stills for the look approval
 STILLS = {
     'noche': dict(cam=((-8, -6.2, 1.9), (30, 2.5, 4.2)), lit=[], hexa=((26, -3.0, 10.5), 0.0)),
@@ -517,6 +536,16 @@ def main():
             sky.sun_elevation = math.radians(4); sky.sun_rotation = math.radians(70)
             link(w, sky.outputs['Color'], w.nodes['Background'].inputs['Color']); w.nodes['Background'].inputs['Strength'].default_value = 0.12
             bpy.data.objects['haze'].hide_render = True; s.view_settings.exposure = 0.0
+        if '--plate' in argv:
+            # background plate for the AI photo pass: no hexagon, no notes (both go live on the web)
+            for o in [hexa] + list(hexa.children_recursive): o.hide_render = True
+            for notes in notes_by_role.values():
+                for nobj in notes: nobj.hide_render = True
+            s.render.filepath = os.path.join(OUT, 'plates', f'{name}.png')
+            bpy.ops.render.render(write_still=True); print('PLATE', s.render.filepath)
+            mask_pass(s, cam, os.path.join(OUT, 'plates', f'{name}_mask.png'))
+            for o in [hexa] + list(hexa.children_recursive): o.hide_render = False
+            continue
         s.render.filepath = os.path.join(OUT, 'stills', f'{name}.png')
         bpy.ops.render.render(write_still=True)
         print('STILL', s.render.filepath)

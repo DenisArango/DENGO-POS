@@ -1106,6 +1106,10 @@ def render_anim(s, preview):
         try: s.eevee.use_raytracing = True
         except Exception as e: print('EEVEE', e)
     s.frame_step = int(arg('--step', '1'))
+    # resumable: frames already on disk are skipped; --from/--to render one block per Blender run (memory stays low)
+    s.render.use_overwrite = False; s.render.use_placeholder = True
+    if arg('--from'): s.frame_start = int(arg('--from'))
+    if arg('--to'): s.frame_end = min(s.frame_end, int(arg('--to')))
     s.render.image_settings.file_format = 'JPEG'; s.render.image_settings.quality = 80 if preview else 95
     s.render.filepath = os.path.join(out, 'f')
     frames = arg('--frames')

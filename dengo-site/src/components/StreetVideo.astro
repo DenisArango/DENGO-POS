@@ -5,13 +5,16 @@
 import { PARADAS, SOLUCIONES, SITE } from '../content/site'
 import timeline from '../content/calle-timeline.json'
 import { whatsappUrl } from '../lib/whatsapp'
-import { chaptersFromTimeline, scrollShare } from '../lib/video'
+import { chaptersFromTimeline, scrollMap } from '../lib/video'
 import Icon from './Icon.astro'
 
 const step = timeline.step
 const frames = Math.floor(timeline.marks.fin / step) + 1
 const chapters = chaptersFromTimeline(timeline, step)
-const at = (id: string, extra = 0) => scrollShare(chapters.find((c) => c.id === id)!.frame + extra, frames)
+// each card is a stop: the frame (in Blender frames after the chapter starts) where that moment is sharpest
+const stopAt = (id: string, renderOffset: number) => Math.round(((timeline.marks as Record<string, number>)[id] + renderOffset) / step)
+const HOLD = 16 // scroll units the video stays still at each stop
+const PER_UNIT = 9 // svh of scroll per unit: about three times slower than one frame per wheel step
 const sol = (slug: string) => SOLUCIONES.find((s) => s.slug === slug)!
 
 type Card =
@@ -22,16 +25,16 @@ type Card =
 const cards: Card[] = [
   { kind: 'intro', id: 'inicio', at: 0, poster: 'intro' },
   ...PARADAS.flatMap((p) => [
-    { kind: 'problema' as const, id: `${p.lugar}-problema`, at: at(p.lugar, 4), poster: p.lugar, parada: p },
-    { kind: 'solucion' as const, id: p.lugar, at: at(p.lugar, 34), poster: p.lugar, parada: p },
+    { kind: 'problema' as const, id: `${p.lugar}-problema`, at: stopAt(p.lugar, 41), poster: p.lugar, parada: p },  // notes + hexagon
+    { kind: 'solucion' as const, id: p.lugar, at: stopAt(p.lugar, 90), poster: p.lugar, parada: p },             // the system's screen
   ]),
-  { kind: 'texto', id: 'amanece', at: at('amanecer', 8), poster: 'amanecer', titulo: 'Amanece, y así crece un negocio con DENGO',
+  { kind: 'texto', id: 'amanece', at: stopAt('amanecer', 40), poster: 'amanecer', titulo: 'Amanece, y así crece un negocio con DENGO',
     texto: 'Un camino posible, ilustrado con una tienda inventada: La Bendición. Abre como siempre, pero ahora con su caja en orden.', enlaces: ['punto-de-venta'] },
-  { kind: 'texto', id: 'factura', at: at('factura', 3), poster: 'factura', titulo: 'Factura y promociones',
+  { kind: 'texto', id: 'factura', at: stopAt('factura', 26), poster: 'factura', titulo: 'Factura y promociones',
     texto: 'La factura electrónica sale desde la misma caja, y una página con su marca anuncia las promociones con cupones que se canjean en caja.', enlaces: ['facturacion-fel', 'paginas-web'] },
-  { kind: 'texto', id: 'pedidos', at: at('pedidos', 3), poster: 'pedidos', titulo: 'Pedidos en línea',
+  { kind: 'texto', id: 'pedidos', at: stopAt('pedidos', 20), poster: 'pedidos', titulo: 'Pedidos en línea',
     texto: 'Sus clientes arman el pedido en un portal con su marca; la tienda lo recibe en orden y ellos pasan a traer.', enlaces: ['portales-de-pedidos'] },
-  { kind: 'texto', id: 'crece', at: at('piso2', 8), poster: 'piso2', titulo: 'Crece',
+  { kind: 'texto', id: 'crece', at: stopAt('piso2', 30), poster: 'piso2', titulo: 'Crece',
     texto: 'Cuando el negocio crece, el sistema crece con él: otra sucursal, el mismo inventario y los mismos reportes.', enlaces: ['punto-de-venta'] },
 ]
 const LABEL: Record<string, string> = {
@@ -39,9 +42,13 @@ const LABEL: Record<string, string> = {
   amanecer: 'Amanece', crece: 'La Bendición abre', factura: 'Factura y promociones', pedidos: 'Pedidos en línea', piso2: 'Crece',
 }
 const clockData = chapters.map((c) => ({ ...c, label: LABEL[c.id] ?? '' }))
+// cards carry their stop frame in `at`; turn it into a share of the whole scroll (pauses included)
+const map = scrollMap(frames, cards.map((c) => c.at), HOLD)
+const share = (frame: number) => (frame <= 0 ? 0 : map.centerOf(map.stops.indexOf(frame)) / map.total)
 const poster = (id: string, o: 'horizontal' | 'vertical') => `/calle/video/${o}-posters/${id}`
 ---
-<section class="calle" id="calle" aria-label="La calle que se enciende" style={`--frames:${frames}`} data-frames={frames}>
+<section class="calle" id="calle" aria-label="La calle que se enciende" style={`--units:${map.total};--per-unit:${PER_UNIT}svh`}
+  data-frames={frames} data-stops={JSON.stringify(map.stops)} data-hold={HOLD}>
   <div class="escenario" aria-hidden="true">
     <canvas class="video" data-frame="0"></canvas>
     <div class="velo"></div>
@@ -52,7 +59,7 @@ const poster = (id: string, o: 'horizontal' | 'vertical') => `/calle/video/${o}-
   </div>
 
   {cards.map((c, i) => (
-    <div class={`momento momento--${c.kind}`} id={c.id} style={`--at:${c.at.toFixed(4)}`}>
+    <div class={`momento momento--${c.kind}`} id={c.id} style={`--at:${share(c.at).toFixed(5)}`}>
       <picture class="foto">
         <source media="(orientation: portrait)" srcset={`${poster(c.poster, 'vertical')}.avif`} type="image/avif" />
         <source srcset={`${poster(c.poster, 'horizontal')}.avif`} type="image/avif" />
@@ -125,7 +132,10 @@ const poster = (id: string, o: 'horizontal' | 'vertical') => `/calle/video/${o}-
   .tarjeta { position: relative; z-index: 1; }
 
   /* with the video: a sticky stage, and every card placed in the scroll where its moment plays */
-  :global(html.con-video) .calle { height: calc(var(--frames) * 4.5svh + 100svh); }
+  :global(html.con-video) .calle { height: calc(var(--units) * var(--per-unit) + 100svh); }
+  /* stops: the scroll settles on each card, where its moment is sharpest */
+  :global(html.con-video) { scroll-snap-type: y proximity; }
+  :global(html.con-video) .momento { scroll-snap-align: start; }
   :global(html.con-video) .escenario { display: block; position: sticky; top: 0; height: 100svh; z-index: 0; overflow: hidden; }
   :global(html.con-video) .video { width: 100%; height: 100%; display: block; }
   :global(html.con-video) .momento {

@@ -1,7 +1,7 @@
 // Plays the street video with the scroll (SequenceCanvas) and keeps the story clock in step.
 import { SequenceCanvas } from './SequenceCanvas'
 import { chooseTier, readSignals } from '../lib/tier'
-import { chapterAt, type Chapter } from '../lib/video'
+import { chapterAt, scrollMap, type Chapter } from '../lib/video'
 
 type ClockChapter = Chapter & { label: string }
 
@@ -24,6 +24,7 @@ export async function boot(root: HTMLElement) {
   }
   if (!seq) { html.classList.remove('con-video'); return }
   const sequence = seq
+  const map = scrollMap(sequence.manifest.frames, JSON.parse(root.dataset.stops || '[]'), Number(root.dataset.hold || 16))
 
   // a card lights up when it's in the middle of the screen
   const io = new IntersectionObserver((es) => {
@@ -39,8 +40,8 @@ export async function boot(root: HTMLElement) {
     ticking = false
     const r = root.getBoundingClientRect()
     const p = Math.min(1, Math.max(0, -r.top / Math.max(1, r.height - innerHeight)))
-    sequence.setProgress(p)
-    const frame = Math.round(p * (sequence.manifest.frames - 1))
+    const frame = map.frameAt(p * map.total)
+    sequence.setFrame(frame)
     canvas.dataset.frame = String(frame)
     const ch = chapterAt(frame, chapters) as ClockChapter
     if (ch && ch.id !== current) {

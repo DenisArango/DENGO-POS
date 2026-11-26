@@ -29,3 +29,38 @@ describe('capítulos del video', () => {
     expect(scrollShare(194, 389)).toBeCloseTo(0.5, 2)
   })
 })
+
+import { scrollMap } from './video'
+
+describe('topes del scroll', () => {
+  // 100 frames, stops at frames 20 and 60, each holding for 10 scroll units
+  const m = scrollMap(100, [20, 60], 10)
+
+  it('el recorrido total suma los cuadros y las pausas', () => {
+    expect(m.total).toBe(99 + 20)
+  })
+
+  it('antes del primer tope el video avanza normal', () => {
+    expect(m.frameAt(0)).toBe(0)
+    expect(m.frameAt(15)).toBe(15)
+  })
+
+  it('en el tope el video se queda quieto mientras sigues bajando', () => {
+    expect(m.frameAt(20)).toBe(20)
+    expect(m.frameAt(25)).toBe(20)
+    expect(m.frameAt(30)).toBe(20)
+    expect(m.frameAt(31)).toBe(21)
+  })
+
+  it('después de cada tope sigue donde se quedó', () => {
+    expect(m.frameAt(70)).toBe(60)
+    expect(m.frameAt(80)).toBe(60)
+    expect(m.frameAt(81)).toBe(61)
+    expect(m.frameAt(m.total)).toBe(99)
+  })
+
+  it('cada tarjeta va al centro de su pausa', () => {
+    expect(m.centerOf(0)).toBe(25)
+    expect(m.centerOf(1)).toBe(75)
+  })
+})

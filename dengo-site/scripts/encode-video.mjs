@@ -9,8 +9,8 @@ import sharp from 'sharp'
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Z]:)/, '$1')), '..')
 const R = (...p) => path.join(ROOT, ...p)
 const STEP = 2
-const TIERS = { horizontal: { alto: 1600, medio: 960 }, vertical: { alto: 900, medio: 640 } }
-const Q = { avif: 46, webp: 64 }
+const TIERS = { horizontal: { alto: 1920, medio: 1600 }, vertical: { alto: 1080, medio: 810 } }  // Denis: never below 1080-class sharpness
+const Q = { avif: 52, webp: 70 }
 const orients = process.argv.slice(2).length ? process.argv.slice(2) : Object.keys(TIERS)
 const timeline = JSON.parse(fs.readFileSync(R('renders', 'anim', 'timeline.json'), 'utf8'))
 const chapters = Object.entries(timeline.marks).filter(([id]) => id in timeline.clock).map(([id, f]) => ({ id, frame: Math.round(f / STEP) }))
@@ -31,7 +31,7 @@ for (const orient of orients) {
     await pool(files.map((f, i) => [f, i]), 8, async ([f, i]) => {
       const name = `f${String(i).padStart(4, '0')}`
       const img = sharp(path.join(src, f)).resize({ width })
-      await img.clone().avif({ quality: Q.avif, effort: 4 }).toFile(path.join(out, `${name}.avif`))
+      await img.clone().avif({ quality: Q.avif, effort: 5 }).toFile(path.join(out, `${name}.avif`))
       await img.clone().webp({ quality: Q.webp }).toFile(path.join(out, `${name}.webp`))
       bytes += fs.statSync(path.join(out, `${name}.avif`)).size
     })

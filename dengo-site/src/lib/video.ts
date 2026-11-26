@@ -28,3 +28,28 @@ export function chapterAt(frame: number, chapters: Chapter[]): Chapter {
 export function scrollShare(frame: number, frames: number): number {
   return frames <= 1 ? 0 : Math.min(1, Math.max(0, frame / (frames - 1)))
 }
+
+/** Scroll → frame with stops: at each stop frame the video holds still for `hold` scroll units (the sharpest
+ *  moment of each place), then carries on. Units: one unit = one frame of travel. */
+export function scrollMap(frames: number, stops: number[], hold: number) {
+  const sorted = [...new Set(stops)].filter((s) => s > 0 && s < frames - 1).sort((a, b) => a - b)
+  const total = frames - 1 + hold * sorted.length
+  const starts: number[] = [] // scroll position where each plateau begins
+  let pos = 0, f = 0
+  for (const s of sorted) { pos += s - f; starts.push(pos); pos += hold; f = s }
+  return {
+    total,
+    stops: sorted,
+    frameAt(u: number): number {
+      let p = 0, fr = 0
+      for (const s of sorted) {
+        if (u <= p + (s - fr)) return Math.round(fr + Math.max(0, u - p))
+        p += s - fr; fr = s
+        if (u <= p + hold) return s
+        p += hold
+      }
+      return Math.min(frames - 1, Math.round(fr + (u - p)))
+    },
+    centerOf(i: number): number { return starts[i] + hold / 2 },
+  }
+}

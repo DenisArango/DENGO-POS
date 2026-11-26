@@ -46,6 +46,12 @@ export class SequenceCanvas {
     this.draw()
   }
 
+  /** Jump to an exact frame (the street uses its own scroll map with stops). */
+  setFrame(i: number) {
+    this.want = Math.min(this.manifest.frames - 1, Math.max(0, Math.round(i)))
+    this.draw()
+  }
+
   get frame() { return this.drawn }
 
   destroy() {

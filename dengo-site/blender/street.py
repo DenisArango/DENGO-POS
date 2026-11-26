@@ -814,6 +814,13 @@ def person(fname, loc, facing, height, start, walk_to=None, end=None):
     bpy.context.view_layer.update()
     top = max((o.matrix_world @ v.co).z for o in meshes for v in list(o.data.vertices)[::40])
     arm.scale = arm.scale * (height / top)
+    for o in meshes:  # 16 people at 4K textures overflow the laptop's 8 GB VRAM (driver crash): 1K is plenty at this distance
+        for m in o.data.materials:
+            if m and m.use_nodes:
+                for nd in m.node_tree.nodes:
+                    im = getattr(nd, 'image', None)
+                    if im and max(im.size) > 1024 and not im.get('reducida'):
+                        k = 1024 / max(im.size); im.scale(max(1, int(im.size[0] * k)), max(1, int(im.size[1] * k))); im['reducida'] = True
     for o in meshes:  # Mixamo materials come out glossy as plastic; cloth and skin are matte
         for m in o.data.materials:
             if m and m.use_nodes and 'Principled BSDF' in m.node_tree.nodes:
@@ -1073,8 +1080,8 @@ def anim_mode(s, hexa):
     shot(marks['fin'], *(((4, -6.8, 2.6), (40, 1, 4.8), 20) if V else ((34, -30, 5.5), (36, 2, 4.6), 22)))
     hexa_at(marks['fin'], sky_spot + Vector((-4, 0, 1)), spin_total + math.tau)
 
-    shopkeepers()
-    street_life(marks)
+    if '--sin-gente' not in argv: shopkeepers()
+    if '--sin-calle' not in argv: street_life(marks)
 
     # life everywhere: notes sway, the hexagon floats, the camera breathes like a hand-held shot
     for n in all_notes:

@@ -1,19 +1,19 @@
 {
- "frames": 777,
+ "frames": 947,
  "marks": {
   "intro": 0,
   "tienda": 60,
-  "oficina": 156,
-  "restaurante": 252,
-  "colegio": 348,
-  "farmacia": 444,
-  "amanecer": 540,
-  "crece": 584,
-  "factura": 614,
-  "pedidos": 656,
-  "piso2": 696,
-  "calle": 740,
-  "fin": 776
+  "oficina": 190,
+  "restaurante": 320,
+  "colegio": 450,
+  "farmacia": 580,
+  "amanecer": 710,
+  "crece": 754,
+  "factura": 784,
+  "pedidos": 826,
+  "piso2": 866,
+  "calle": 910,
+  "fin": 946
  },
  "clock": {
   "intro": "7:40 p. m.",

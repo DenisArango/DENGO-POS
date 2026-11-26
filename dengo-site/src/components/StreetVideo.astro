@@ -25,7 +25,7 @@ type Card =
 const cards: Card[] = [
   { kind: 'intro', id: 'inicio', at: 0, poster: 'intro' },
   ...PARADAS.flatMap((p) => [
-    { kind: 'problema' as const, id: `${p.lugar}-problema`, at: stopAt(p.lugar, 41), poster: p.lugar, parada: p },  // notes + hexagon
+    { kind: 'problema' as const, id: `${p.lugar}-problema`, at: stopAt(p.lugar, 32), poster: p.lugar, parada: p },  // notes, still readable, hexagon arriving
     { kind: 'solucion' as const, id: p.lugar, at: stopAt(p.lugar, 90), poster: p.lugar, parada: p },             // the system's screen
   ]),
   { kind: 'texto', id: 'amanece', at: stopAt('amanecer', 40), poster: 'amanecer', titulo: 'Amanece, y así crece un negocio con DENGO',
@@ -214,6 +214,15 @@ const poster = (id: string, o: 'horizontal' | 'vertical') => `/calle/video/${o}-
     .momento::after, .velo { background: linear-gradient(0deg, rgba(8, 26, 36, 0.7) 0%, rgba(8, 26, 36, 0) 55%); }
     .caja-luz::before, .caja-luz::after { height: 0; }
     .reloj { top: 4.4rem; bottom: auto; right: 0.75rem; min-width: 0; padding: 0.45rem 0.7rem; }
+    /* phones: compact cards, the video keeps most of the screen */
+    :global(html.con-video) .momento { padding-bottom: 1rem; }
+    :global(html.con-video) .tarjeta--solucion, :global(html.con-video) .tarjeta--texto { padding: 0.85rem 1rem; border-width: 4px; }
+    :global(html.con-video) .tarjeta--solucion h2, :global(html.con-video) .tarjeta--texto h2 { font-size: 1.35rem; }
+    :global(html.con-video) .tarjeta p { font-size: 0.92rem; margin-top: 0.45rem; }
+    :global(html.con-video) .enlaces { margin-top: 0.6rem; gap: 0.35rem; }
+    :global(html.con-video) .enlaces a { padding: 0.45rem 0.6rem; }
+    :global(html.con-video) .enlace-nombre { font-size: 0.95rem; }
+    :global(html.con-video) .tarjeta--notas li { font-size: 1.25rem; padding: 0.35rem 0.8rem 0.3rem 1rem; }
     .reloj-hora { font-size: 1.5rem; }
     .reloj-lugar { font-size: 0.8rem; }
   }

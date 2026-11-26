@@ -28,7 +28,7 @@ for (const orient of orients) {
     const out = R('public', 'calle', 'video', `${orient}-${tier}`)
     fs.rmSync(out, { recursive: true, force: true }); fs.mkdirSync(out, { recursive: true })
     let bytes = 0
-    await pool(files.map((f, i) => [f, i]), 8, async ([f, i]) => {
+    await pool(files.map((f, i) => [f, i]), 3, async ([f, i]) => {
       const name = `f${String(i).padStart(4, '0')}`
       const img = sharp(path.join(src, f)).resize({ width })
       await img.clone().avif({ quality: Q.avif, effort: 5 }).toFile(path.join(out, `${name}.avif`))

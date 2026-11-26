@@ -133,6 +133,14 @@ const poster = (id: string, o: 'horizontal' | 'vertical') => `/calle/video/${o}-
     top: calc(var(--at) * (100% - 100svh)); pointer-events: none;
   }
   :global(html.con-video) .momento .tarjeta { pointer-events: auto; }
+  /* over the video the cards sit low, on the street, so the place itself stays in view */
+  @media (orientation: landscape) and (min-width: 721px) {
+    :global(html.con-video) .momento:not(.momento--intro) { align-items: end; padding-bottom: clamp(1.5rem, 5vh, 3rem); }
+    :global(html.con-video) .tarjeta--solucion, :global(html.con-video) .tarjeta--texto { max-width: 30rem; padding: 1.1rem 1.4rem; }
+    :global(html.con-video) .tarjeta--solucion h2, :global(html.con-video) .tarjeta--texto h2 { font-size: clamp(1.6rem, 2.6vw, 2.3rem); }
+    :global(html.con-video) .tarjeta p { font-size: 1rem; margin-top: 0.6rem; }
+    :global(html.con-video) .momento--problema { align-items: start; padding-top: 6rem; }
+  }
   :global(html.con-video) .foto, :global(html.con-video) .momento::after { display: none; }
   .velo { position: absolute; inset: 0; pointer-events: none; background: linear-gradient(90deg, rgba(8, 26, 36, 0.45) 0%, rgba(8, 26, 36, 0) 45%), linear-gradient(0deg, rgba(8, 26, 36, 0.35) 0%, rgba(8, 26, 36, 0) 25%); }
 

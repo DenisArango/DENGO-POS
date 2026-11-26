@@ -1,173 +1,167 @@
 ---
 import Base from '../layouts/Base.astro'
-import Street from '../components/Street.astro'
+import StreetVideo from '../components/StreetVideo.astro'
 import Icon from '../components/Icon.astro'
-import { SITE, SOLUCIONES } from '../content/site'
+import { SITE, SOLUCIONES, PARADAS } from '../content/site'
 import { whatsappUrl } from '../lib/whatsapp'
 
-// each solution gets its own hand-painted sign colours, like the signs on the street
-const PINTURA = [
-  ['#F2C230', '#B3261E'], ['#E9E4D8', '#18485F'], ['#B3261E', '#FFF3D6'], ['#1E4A8F', '#F2C230'],
-  ['#D87F53', '#FFF8EC'], ['#1F5E3A', '#FFFFFF'], ['#FFFFFF', '#1E7A3A'],
-]
-const ETAPAS = [
-  { id: '1_cuaderno', titulo: 'El cuaderno', texto: 'Las ventas se anotan a mano y el inventario se cuenta a ojo. Al cerrar, nadie sabe bien cuánto quedó.', enlaces: [] as string[] },
-  { id: '2_caja', titulo: 'La caja', texto: 'Entra el punto de venta: cada venta queda registrada, el inventario se descuenta solo y el cierre de caja cuadra.', enlaces: ['punto-de-venta'] },
-  { id: '3_factura', titulo: 'Factura y promociones', texto: 'La factura electrónica sale desde la misma caja, y una página con tu marca anuncia las promociones con cupones que se canjean en caja.', enlaces: ['facturacion-fel', 'paginas-web'] },
-  { id: '4_pedidos', titulo: 'Pedidos en línea', texto: 'Tus clientes arman su pedido en un portal con tu marca; tú lo recibes en orden y ellos pasan a traer.', enlaces: ['portales-de-pedidos'] },
-  { id: '5_crece', titulo: 'Crece', texto: 'Cuando el negocio crece, el sistema crece con él: otra sucursal, el mismo inventario y los mismos reportes.', enlaces: ['punto-de-venta'] },
-]
-const nombre = (slug: string) => SOLUCIONES.find((s) => s.slug === slug)!.nombre
+// after the night street, the page turns into the city plan by day: each solution is a stop with its own plate
+const lugarDe = (l: string | null) => PARADAS.find((p) => p.lugar === l)?.nombre ?? 'Cualquier negocio'
+const QUE_HACE: Record<string, string> = {
+  'punto-de-venta': 'Cobrar, cuadrar la caja y saber qué hay en bodega, en una tienda o en varias sucursales.',
+  'facturacion-fel': 'Facturas electrónicas certificadas ante la SAT desde la misma caja, también en contingencia.',
+  'paginas-web': 'Tu página con tu marca, tus promociones al día y cupones que se canjean en caja.',
+  'portales-de-pedidos': 'Tus clientes arman su pedido en un portal con tu marca y tú lo recibes en orden.',
+  restaurantes: 'Lo estamos construyendo. Si tienes un restaurante, cuéntanos cómo trabajas.',
+  colegios: 'Notas, tareas, clases y un chatbot de WhatsApp para que los papás sepan cómo van sus hijos.',
+  'a-la-medida': '¿Tu problema no está aquí? Lo construimos, y un analista con IA responde sobre tus datos.',
+}
 ---
 <Base>
-  <link slot="head" rel="preload" as="image" href="/calle/horizontal-medio/intro.avif" type="image/avif" media="(orientation: landscape)" />
-  <link slot="head" rel="preload" as="image" href="/calle/vertical-medio/intro.avif" type="image/avif" media="(orientation: portrait)" />
+  <link slot="head" rel="preload" as="image" href="/calle/video/horizontal-medio/f0000.avif" type="image/avif" media="(orientation: landscape)" />
 
-  <Street />
+  <StreetVideo />
 
-  <section class="soluciones" id="soluciones" aria-labelledby="sol-titulo">
-    <div class="sol-cabeza">
-      <h2 id="sol-titulo">Un rótulo para cada problema</h2>
-      <p>Esto es lo que construimos hoy. Si tu problema no está aquí, también lo construimos.</p>
-    </div>
-    <ul class="rotulos">
-      {SOLUCIONES.map((s, i) => (
-        <li style={`--fondo:${PINTURA[i % PINTURA.length][0]};--letra:${PINTURA[i % PINTURA.length][1]};--ancho:${Math.max(14, s.nombre.length + 8)}`}>
-          <a href={`/soluciones/${s.slug}`}>
-            <span class="sol-nombre">{s.nombre}</span>
-            <span class="sol-resumen">{s.resumen}</span>
-            <span class={`horario ${s.estado === 'disponible' ? 'horario--abierto' : 'horario--pronto'}`}>{s.estado === 'disponible' ? 'Abierto' : 'En desarrollo'}</span>
-          </a>
-        </li>
-      ))}
-    </ul>
-  </section>
-
-  <section class="evolucion" aria-labelledby="evo-titulo">
-    <div class="evo-cabeza">
-      <h2 id="evo-titulo">Así crece un negocio con DENGO</h2>
-      <p>Un camino posible, ilustrado con una tienda inventada: La Bendición.</p>
-    </div>
-    <div class="evo-cuerpo">
-      <div class="evo-marco" data-activa="0" aria-hidden="true">
-        {ETAPAS.map((e, i) => (
-          <picture data-i={i}>
-            <source media="(max-width: 720px)" srcset={`/evolucion/${e.id}-800.avif`} type="image/avif" />
-            <source srcset={`/evolucion/${e.id}.avif`} type="image/avif" />
-            <img src={`/evolucion/${e.id}.webp`} alt="" width="1600" height="900" loading="lazy" decoding="async" />
-          </picture>
-        ))}
+  <div class="plano" data-claro>
+    <section class="recorrido" id="soluciones" aria-labelledby="sol-titulo">
+      <div class="placa placa--titulo">
+        <h2 id="sol-titulo">Cada problema tiene <span>dirección</span></h2>
       </div>
-      <ol class="evo-pasos">
-        {ETAPAS.map((e, i) => (
-          <li data-i={i}>
-            <h3>{e.titulo}</h3>
-            <p>{e.texto}</p>
-            {e.enlaces.length > 0 && (
-              <p class="evo-enlaces">{e.enlaces.map((slug) => <a href={`/soluciones/${slug}`}>{nombre(slug)} <Icon name="arrow" /></a>)}</p>
-            )}
+      <p class="entrada">Somos un estudio guatemalteco de software. Ubicamos qué le cuesta tiempo o dinero a tu negocio y construimos el sistema exacto para resolverlo. Este es el recorrido por lo que hacemos hoy.</p>
+
+      <ol class="ruta">
+        {SOLUCIONES.map((s, i) => (
+          <li class={`parada ${i % 2 ? 'parada--der' : 'parada--izq'}`}>
+            <a href={`/soluciones/${s.slug}`} class="parada-enlace">
+              <span class="placa placa--calle">
+                <strong>{s.nombre}</strong>
+                <small>Parada {i + 1} · {lugarDe(s.lugar)}</small>
+              </span>
+              <span class="parada-texto">{QUE_HACE[s.slug] ?? s.resumen}</span>
+              <span class="parada-pie">
+                <span class={`estado ${s.estado === 'disponible' ? 'estado--si' : 'estado--pronto'}`}>{s.estado === 'disponible' ? 'Disponible' : 'En desarrollo'}</span>
+                <span class="ver">Ver solución <Icon name="arrow" /></span>
+              </span>
+            </a>
           </li>
         ))}
       </ol>
-    </div>
-  </section>
+    </section>
 
-  <section class="confian" aria-labelledby="confian-titulo">
-    <h2 id="confian-titulo">Confían en nosotros</h2>
-    <ul>
-      {SITE.clientes.map((c) => (
-        <li><img src={c.logo} alt={c.nombre} width="220" height="90" loading="lazy" /></li>
-      ))}
-    </ul>
-  </section>
+    <section class="confian" aria-labelledby="confian-titulo">
+      <div class="placa placa--chica"><strong id="confian-titulo">Confían en nosotros</strong></div>
+      <ul>
+        {SITE.clientes.map((c) => <li><img src={c.logo} alt={c.nombre} width="220" height="90" loading="lazy" /></li>)}
+      </ul>
+    </section>
 
-  <section class="cierre" aria-labelledby="cierre-titulo">
-    <div class="caja-luz">
-      <h2 id="cierre-titulo">¿Cuál es tu problema?</h2>
+    <section class="cierre" aria-labelledby="cierre-titulo">
+      <div class="placa placa--naranja">
+        <h2 id="cierre-titulo">¿Cuál es tu problema?</h2>
+      </div>
       <p>Cuéntanos cómo trabaja tu negocio. Te respondemos con una propuesta a la medida.</p>
       <div class="acciones">
-        <a class="rotulo" href="/cotizar">Cotiza tu solución <Icon name="arrow" /></a>
-        <a class="rotulo rotulo--wa" href={whatsappUrl('Hola DENGO, quiero cotizar una solución.')} rel="noopener" target="_blank"><Icon name="whatsapp" />{SITE.contacto.whatsappLabel}</a>
+        <a class="boton boton--naranja" href="/cotizar">Cotiza tu solución <Icon name="arrow" /></a>
+        <a class="boton boton--wa" href={whatsappUrl('Hola DENGO, quiero cotizar una solución.')} rel="noopener" target="_blank"><Icon name="whatsapp" />{SITE.contacto.whatsappLabel}</a>
       </div>
-    </div>
-  </section>
+    </section>
+  </div>
 </Base>
 
-<script>
-  // evolution: the photo frame follows the step in the middle of the screen
-  const marco = document.querySelector<HTMLElement>('.evo-marco')
-  const pasos = document.querySelectorAll<HTMLElement>('.evo-pasos li')
-  if (marco) {
-    document.documentElement.classList.add('evo-js')
-    const io = new IntersectionObserver((es) => {
-      for (const e of es) if (e.isIntersecting) {
-        marco.dataset.activa = (e.target as HTMLElement).dataset.i!
-        pasos.forEach((p) => p.classList.toggle('activa', p === e.target))
-      }
-    }, { rootMargin: '-48% 0px -48% 0px' })
-    pasos.forEach((p) => io.observe(p))
-  }
-</script>
-
 <style>
-  section:not(.calle) { padding: clamp(4rem, 10vw, 8rem) var(--gutter); }
-  .soluciones { background: var(--noche); }
-  .sol-cabeza, .evo-cabeza { max-width: 44rem; margin-bottom: clamp(2rem, 5vw, 3.5rem); }
-  .sol-cabeza h2, .evo-cabeza h2, .confian h2 { font-size: clamp(2.2rem, 5vw, 4rem); color: var(--cal); }
-  .sol-cabeza p, .evo-cabeza p { margin-top: 1rem; font-size: 1.15rem; color: var(--texto-suave); }
-
-  /* the solutions as a row of painted shop signs of different widths */
-  .rotulos { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 1.1rem; }
-  .rotulos li { flex: var(--ancho) 1 calc(var(--ancho) * 1ch); min-width: min(100%, 17rem); }
-  .rotulos a {
-    position: relative; display: grid; gap: 0.6rem; align-content: start; height: 100%;
-    padding: 1.4rem 1.5rem 1.3rem; text-decoration: none;
-    background: var(--fondo); color: var(--letra);
-    border: 5px solid #0b0f12; border-radius: 3px;
-    box-shadow: 0 22px 40px -22px rgba(0, 0, 0, 0.85);
-    transition: transform 260ms var(--ease-out), box-shadow 260ms var(--ease-out), filter 260ms;
-    filter: brightness(0.9) saturate(0.92);
+  /* the city plan: cream paper with the street grid, a couple of blocks shaded */
+  .plano {
+    position: relative; color: var(--grafito); font-family: var(--f-plano);
+    background-color: var(--plano);
+    background-image:
+      linear-gradient(var(--plano-linea) 2px, transparent 2px),
+      linear-gradient(90deg, var(--plano-linea) 2px, transparent 2px);
+    background-size: 120px 120px;
+    padding: clamp(4.5rem, 10vw, 8rem) var(--gutter) clamp(4rem, 8vw, 6rem);
   }
-  .rotulos a:hover, .rotulos a:focus-visible { transform: translateY(-4px); filter: none; box-shadow: 0 30px 50px -24px rgba(0, 0, 0, 0.9); }
-  .sol-nombre { font: 400 clamp(1.7rem, 3vw, 2.4rem)/1 var(--f-rotulo); text-transform: uppercase; letter-spacing: 0.01em; }
-  .sol-resumen { font-size: 1.02rem; line-height: 1.45; max-width: 52ch; }
-  .rotulos .horario { justify-self: start; margin-top: 0.4rem; color: var(--letra); }
+  .plano ::selection { background: var(--esmalte); color: var(--plano); }
+  .plano :focus-visible { outline-color: var(--rotulo-hondo); }
 
-  /* evolution: sticky photo, steps scrolling beside it */
-  .evolucion { background: var(--noche-hondo); }
-  .evo-cuerpo { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: clamp(1.5rem, 4vw, 4rem); align-items: start; }
-  .evo-marco { position: sticky; top: 5.5rem; aspect-ratio: 16 / 9; border: 6px solid #0b0f12; border-radius: 3px; overflow: hidden; background: var(--noche); box-shadow: 0 30px 60px -30px rgba(0, 0, 0, 0.9); }
-  .evo-marco picture { position: absolute; inset: 0; opacity: 0; transition: opacity 900ms var(--ease-out), transform 1400ms var(--ease-out); transform: scale(1.04); }
-  .evo-marco picture img { width: 100%; height: 100%; object-fit: cover; }
-  .evo-marco picture[data-i='0'] { opacity: 1; transform: none; }
-  :global(html.evo-js) .evo-marco picture[data-i='0'] { opacity: 0; transform: scale(1.04); }
-  .evo-marco[data-activa='0'] picture[data-i='0'], .evo-marco[data-activa='1'] picture[data-i='1'], .evo-marco[data-activa='2'] picture[data-i='2'],
-  .evo-marco[data-activa='3'] picture[data-i='3'], .evo-marco[data-activa='4'] picture[data-i='4'] { opacity: 1 !important; transform: none !important; }
-  .evo-pasos { list-style: none; margin: 0; padding: 0; counter-reset: etapa; }
-  .evo-pasos li { min-height: 62vh; display: grid; align-content: center; gap: 0.75rem; padding-block: 2rem; opacity: 0.45; transition: opacity 500ms var(--ease-out); }
-  :global(html:not(.evo-js)) .evo-pasos li, .evo-pasos li.activa { opacity: 1; }
-  .evo-pasos h3 { font-size: clamp(1.8rem, 3.4vw, 2.8rem); color: var(--cal); }
-  .evo-pasos p { color: var(--texto-suave); font-size: 1.1rem; max-width: 44ch; }
-  .evo-enlaces { display: flex; flex-wrap: wrap; gap: 0.5rem 1.25rem; }
-  .evo-enlaces a { display: inline-flex; align-items: center; gap: 0.35rem; color: var(--sodio); font-weight: 650; text-decoration: none; }
-  .evo-enlaces a:hover { text-decoration: underline; }
-  .evo-enlaces svg { width: 16px; height: 16px; }
+  /* enamel street plate: navy, a cream inner border, two rivets */
+  .placa {
+    position: relative; display: inline-grid; gap: 0.2rem;
+    background: var(--esmalte); color: var(--esmalte-borde); border-radius: 14px;
+    box-shadow: inset 0 0 0 5px var(--esmalte-borde), inset 0 0 0 8px var(--esmalte), 0 18px 30px -14px rgba(16, 40, 52, 0.55);
+    font-family: var(--f-placa); text-transform: uppercase;
+    padding: 1.1rem 3.4rem 1.2rem;
+  }
+  .placa::before, .placa::after {
+    content: ''; position: absolute; top: 50%; width: 12px; height: 12px; border-radius: 50%;
+    background: #c9ced1; box-shadow: inset 0 -2px 0 #8a9196; transform: translateY(-50%);
+  }
+  .placa::before { left: 1.3rem; } .placa::after { right: 1.3rem; }
+  .placa small { font-weight: 600; font-size: 0.95rem; letter-spacing: 0.18em; opacity: 0.82; }
+  .placa h2, .placa strong { font-family: var(--f-placa); font-weight: 800; letter-spacing: -0.005em; line-height: 0.95; }
 
-  .confian { background: var(--noche); display: grid; gap: 2rem; justify-items: start; }
-  .confian h2 { font-size: clamp(1.8rem, 3.5vw, 2.6rem); }
+  .placa--titulo { padding: 1.8rem 4.4rem 2rem; }
+  .placa--titulo h2 { font-size: clamp(2.6rem, 7vw, 5.6rem); color: var(--esmalte-borde); }
+  .placa--titulo h2 span { color: #f0a27a; }
+  .entrada { margin-top: 2rem; max-width: 36rem; font-size: 1.2rem; line-height: 1.55; }
+
+  /* the route: stops alternate sides of a dashed street line down the plan */
+  .ruta { list-style: none; margin: clamp(3rem, 7vw, 5rem) 0 0; padding: 0; position: relative; display: grid; gap: clamp(2rem, 5vw, 3.5rem); }
+  .ruta::before {
+    content: ''; position: absolute; left: 50%; top: 0; bottom: 0; width: 0;
+    border-left: 4px dashed rgba(216, 127, 83, 0.55); transform: translateX(-50%);
+  }
+  .parada { position: relative; width: calc(50% - 2.5rem); }
+  .parada--der { justify-self: end; }
+  .parada::after {
+    content: ''; position: absolute; top: 2.2rem; width: 18px; height: 18px; border-radius: 50%;
+    background: var(--rotulo); border: 4px solid var(--plano); box-shadow: 0 0 0 2px var(--rotulo);
+  }
+  .parada--izq::after { right: calc(-2.5rem - 9px); }
+  .parada--der::after { left: calc(-2.5rem - 9px); }
+  .parada-enlace { display: grid; gap: 0.9rem; text-decoration: none; color: inherit; }
+  .placa--calle strong { font-size: clamp(1.7rem, 3vw, 2.4rem); }
+  .placa--calle { transition: transform 260ms var(--ease-out), box-shadow 260ms var(--ease-out); }
+  .parada-enlace:hover .placa--calle, .parada-enlace:focus-visible .placa--calle {
+    transform: translateY(-3px) rotate(-0.6deg);
+    box-shadow: inset 0 0 0 5px var(--esmalte-borde), inset 0 0 0 8px var(--esmalte), 0 26px 38px -16px rgba(16, 40, 52, 0.6);
+  }
+  .parada-texto { font-size: 1.1rem; line-height: 1.55; max-width: 40ch; }
+  .parada-pie { display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; }
+  .estado { font: 800 0.85rem/1 var(--f-placa); text-transform: uppercase; letter-spacing: 0.12em; padding: 0.45em 0.8em; border-radius: 8px; }
+  .estado--si { background: #e3ecdf; color: #1f5e3a; }
+  .estado--pronto { background: #f6dccd; color: #9a3f27; }
+  .ver { display: inline-flex; align-items: center; gap: 0.35rem; font-weight: 600; color: var(--esmalte); }
+  .ver svg { width: 18px; height: 18px; transition: transform 220ms var(--ease-out); }
+  .parada-enlace:hover .ver svg { transform: translateX(4px); }
+
+  .confian { margin-top: clamp(4.5rem, 10vw, 7rem); display: grid; gap: 1.5rem; justify-items: start; }
+  .placa--chica { padding: 0.8rem 3rem 0.85rem; }
+  .placa--chica strong { font-size: 1.4rem; }
   .confian ul { list-style: none; margin: 0; padding: 0; display: flex; gap: 1.5rem; }
-  .confian li { background: var(--cal); padding: 1.1rem 1.6rem; border: 5px solid #0b0f12; border-radius: 3px; }
+  .confian li { background: #fff; padding: 1.1rem 1.6rem; border-radius: 12px; box-shadow: 0 14px 26px -16px rgba(16, 40, 52, 0.45); }
   .confian img { height: 70px; width: auto; }
 
-  .cierre { background: radial-gradient(ellipse at 30% 40%, #173c4f 0%, var(--noche-hondo) 65%); padding-top: clamp(7rem, 14vw, 11rem) !important; }
-  .cierre .caja-luz { max-width: 40rem; }
-  .cierre h2 { font-size: clamp(2.4rem, 5vw, 4rem); }
-  .cierre p { margin-top: 1rem; font-size: 1.15rem; color: var(--tinta-suave); }
-  .acciones { display: flex; flex-wrap: wrap; gap: 0.75rem; margin-top: 1.5rem; }
+  .cierre { margin-top: clamp(4.5rem, 10vw, 7rem); display: grid; gap: 1.25rem; justify-items: start; }
+  .placa--naranja { background: var(--rotulo); box-shadow: inset 0 0 0 5px var(--esmalte-borde), inset 0 0 0 8px var(--rotulo), 0 18px 30px -14px rgba(120, 50, 30, 0.55); padding: 1.6rem 4.2rem 1.8rem; }
+  .placa--naranja h2 { font-size: clamp(2.4rem, 6vw, 4.4rem); }
+  .cierre p { font-size: 1.2rem; max-width: 36rem; }
+  .acciones { display: flex; flex-wrap: wrap; gap: 0.75rem; margin-top: 0.5rem; }
+  .boton {
+    display: inline-flex; align-items: center; gap: 0.6rem; text-decoration: none;
+    font: 800 1.25rem/1 var(--f-placa); text-transform: uppercase; letter-spacing: 0.04em;
+    padding: 1rem 1.6rem; border-radius: 12px; color: #fff;
+    transition: transform 220ms var(--ease-out), box-shadow 220ms var(--ease-out), background-color 200ms;
+  }
+  .boton svg { width: 1.1em; height: 1.1em; }
+  .boton--naranja { background: var(--rotulo-hondo); box-shadow: 0 14px 24px -12px rgba(181, 82, 58, 0.8); }
+  .boton--naranja:hover { background: #c45d41; transform: translateY(-2px); }
+  .boton--wa { background: #1f6f4a; box-shadow: 0 14px 24px -12px rgba(31, 111, 74, 0.7); }
+  .boton--wa:hover { background: #24835a; transform: translateY(-2px); }
 
-  @media (max-width: 860px) {
-    .evo-cuerpo { grid-template-columns: 1fr; }
-    .evo-marco { top: 4.5rem; z-index: 1; }
-    .evo-pasos li { min-height: 52vh; }
+  @media (max-width: 760px) {
+    .ruta::before { left: 0.6rem; }
+    .parada, .parada--der { width: auto; justify-self: stretch; padding-left: 2.4rem; }
+    .parada--izq::after, .parada--der::after { left: calc(0.6rem - 9px); right: auto; }
+    .placa { padding-inline: 2.6rem; }
+    .placa--titulo { padding: 1.3rem 2.8rem 1.5rem; }
   }
 </style>

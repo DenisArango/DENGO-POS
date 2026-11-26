@@ -37,7 +37,8 @@ const nav = [
     <a class="skip" href="#contenido">Saltar al contenido</a>
     <header class="barra">
       <a class="marca" href="/" aria-label="DENGO, inicio">
-        <img src="/brand/Logo_horizontal_fondo_oscuro_dengo.svg" alt="DENGO" width="148" height="40" />
+        <img class="logo-oscuro" src="/brand/Logo_horizontal_fondo_oscuro_dengo.svg" alt="DENGO" width="148" height="40" />
+        <img class="logo-claro" src="/brand/Logo_horizontal_fondo_blanco_dengo.svg" alt="" width="148" height="40" />
       </a>
       <nav aria-label="Principal">
         <ul>
@@ -51,6 +52,17 @@ const nav = [
       </a>
     </header>
     <div id="contenido"><slot /></div>
+    <script>
+      // over the day-time city plan the bar switches to its light version
+      const barra = document.querySelector('.barra')!
+      const claros = document.querySelectorAll('.plano')
+      if (claros.length) {
+        const io = new IntersectionObserver((es) => {
+          for (const e of es) barra.classList.toggle('barra--clara', e.isIntersecting)
+        }, { rootMargin: '0px 0px -92% 0px' })
+        claros.forEach((c) => io.observe(c))
+      }
+    </script>
     <footer class="pie">
       <img src="/brand/Logo_horizontal_fondo_oscuro_dengo.svg" alt="DENGO" width="148" height="40" loading="lazy" />
       <p>{SITE.lema}. Guatemala, desde 2026.</p>
@@ -71,6 +83,13 @@ const nav = [
     background: linear-gradient(180deg, rgba(8, 26, 36, 0.85) 0%, rgba(8, 26, 36, 0) 100%);
   }
   .marca img { height: 34px; width: auto; }
+  .logo-claro { display: none; }
+  .barra { transition: background-color 300ms; }
+  .barra--clara { background: linear-gradient(180deg, rgba(247, 246, 240, 0.94) 0%, rgba(247, 246, 240, 0) 100%); }
+  .barra--clara .logo-oscuro { display: none; }
+  .barra--clara .logo-claro { display: block; }
+  .barra--clara nav a { color: #f7f6f0; background: #18485f; border-color: #18485f; border-radius: 8px; }
+  .barra--clara nav a:hover { background: #1f5a76; border-color: #1f5a76; color: #fff; }
   nav { margin-left: auto; }
   nav ul { display: flex; gap: 0.5rem; list-style: none; margin: 0; padding: 0; }
   nav a {

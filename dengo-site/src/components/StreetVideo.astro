@@ -1,0 +1,202 @@
+---
+// «La calle que se enciende», v2: one Blender camera move played by the scroll (aerial → front of the street →
+// each place lights up → dawn → La Bendición grows). Cards sit in the scroll exactly where their moment happens.
+// Without JS (or with reduced motion) the cards stack with a still of each moment, so the story still reads.
+import { PARADAS, SOLUCIONES, SITE } from '../content/site'
+import timeline from '../content/calle-timeline.json'
+import { whatsappUrl } from '../lib/whatsapp'
+import { chaptersFromTimeline, scrollShare } from '../lib/video'
+import Icon from './Icon.astro'
+
+const step = timeline.step
+const frames = Math.floor(timeline.marks.fin / step) + 1
+const chapters = chaptersFromTimeline(timeline, step)
+const at = (id: string, extra = 0) => scrollShare(chapters.find((c) => c.id === id)!.frame + extra, frames)
+const sol = (slug: string) => SOLUCIONES.find((s) => s.slug === slug)!
+
+type Card =
+  | { kind: 'intro'; id: string; at: number; poster: string }
+  | { kind: 'problema' | 'solucion'; id: string; at: number; poster: string; parada: (typeof PARADAS)[number] }
+  | { kind: 'texto'; id: string; at: number; poster: string; titulo: string; texto: string; enlaces: string[] }
+
+const cards: Card[] = [
+  { kind: 'intro', id: 'inicio', at: 0, poster: 'intro' },
+  ...PARADAS.flatMap((p) => [
+    { kind: 'problema' as const, id: `${p.lugar}-problema`, at: at(p.lugar, 4), poster: p.lugar, parada: p },
+    { kind: 'solucion' as const, id: p.lugar, at: at(p.lugar, 34), poster: p.lugar, parada: p },
+  ]),
+  { kind: 'texto', id: 'amanece', at: at('amanecer', 8), poster: 'amanecer', titulo: 'Amanece, y así crece un negocio con DENGO',
+    texto: 'Un camino posible, ilustrado con una tienda inventada: La Bendición. Abre como siempre, pero ahora con su caja en orden.', enlaces: ['punto-de-venta'] },
+  { kind: 'texto', id: 'factura', at: at('factura', 3), poster: 'factura', titulo: 'Factura y promociones',
+    texto: 'La factura electrónica sale desde la misma caja, y una página con su marca anuncia las promociones con cupones que se canjean en caja.', enlaces: ['facturacion-fel', 'paginas-web'] },
+  { kind: 'texto', id: 'pedidos', at: at('pedidos', 3), poster: 'pedidos', titulo: 'Pedidos en línea',
+    texto: 'Sus clientes arman el pedido en un portal con su marca; la tienda lo recibe en orden y ellos pasan a traer.', enlaces: ['portales-de-pedidos'] },
+  { kind: 'texto', id: 'crece', at: at('piso2', 8), poster: 'piso2', titulo: 'Crece',
+    texto: 'Cuando el negocio crece, el sistema crece con él: otra sucursal, el mismo inventario y los mismos reportes.', enlaces: ['punto-de-venta'] },
+]
+const LABEL: Record<string, string> = {
+  intro: 'El barrio', tienda: 'La tienda', oficina: 'La oficina', restaurante: 'El restaurante', colegio: 'El colegio', farmacia: 'La farmacia',
+  amanecer: 'Amanece', crece: 'La Bendición abre', factura: 'Factura y promociones', pedidos: 'Pedidos en línea', piso2: 'Crece',
+}
+const clockData = chapters.map((c) => ({ ...c, label: LABEL[c.id] ?? '' }))
+const poster = (id: string, o: 'horizontal' | 'vertical') => `/calle/video/${o}-posters/${id}`
+---
+<section class="calle" id="calle" aria-label="La calle que se enciende" style={`--frames:${frames}`} data-frames={frames}>
+  <div class="escenario" aria-hidden="true">
+    <canvas class="video" data-frame="0"></canvas>
+    <div class="velo"></div>
+    <div class="reloj" data-capitulos={JSON.stringify(clockData)}>
+      <span class="reloj-hora">{clockData[0].clock}</span>
+      <span class="reloj-lugar">{clockData[0].label}</span>
+    </div>
+  </div>
+
+  {cards.map((c, i) => (
+    <div class={`momento momento--${c.kind}`} id={c.id} style={`--at:${c.at.toFixed(4)}`}>
+      <picture class="foto">
+        <source media="(orientation: portrait)" srcset={`${poster(c.poster, 'vertical')}.avif`} type="image/avif" />
+        <source srcset={`${poster(c.poster, 'horizontal')}.avif`} type="image/avif" />
+        <img src={`${poster(c.poster, 'horizontal')}.webp`} alt="" width="960" height="540" loading={i === 0 ? 'eager' : 'lazy'} decoding="async" />
+      </picture>
+
+      {c.kind === 'intro' && (
+        <div class="caja-luz tarjeta tarjeta--intro">
+          <h1>¿Cuál es tu problema? <span>Lo resolvemos con software.</span></h1>
+          <p>{SITE.promesa}</p>
+          <div class="acciones">
+            <a class="rotulo" href="/cotizar">Cotiza tu solución <Icon name="arrow" /></a>
+            <a class="rotulo rotulo--wa" href={whatsappUrl('Hola DENGO, quiero cotizar una solución.')} rel="noopener" target="_blank"><Icon name="whatsapp" />WhatsApp</a>
+          </div>
+          <a class="baja" href="#tienda-problema"><Icon name="down" />Baja y recorre la calle</a>
+        </div>
+      )}
+
+      {c.kind === 'problema' && (
+        <div class="tarjeta tarjeta--notas">
+          <h2>{c.parada.nombre}</h2>
+          <ul>{c.parada.problemas.map((p) => <li>«{p}»</li>)}</ul>
+        </div>
+      )}
+
+      {c.kind === 'solucion' && (
+        <div class="caja-luz tarjeta tarjeta--solucion">
+          <h2>{c.parada.frase}</h2>
+          <p>Se enciende con {c.parada.enciende}.</p>
+          <ul class="enlaces">
+            {c.parada.enlaces.map((slug) => {
+              const s = sol(slug)
+              return (
+                <li><a href={`/soluciones/${s.slug}`}>
+                  <span class="enlace-nombre">{s.nombre}</span>
+                  <span class={`horario ${s.estado === 'disponible' ? 'horario--abierto' : 'horario--pronto'}`}>{s.estado === 'disponible' ? 'Disponible' : 'En desarrollo'}</span>
+                  <Icon name="arrow" />
+                </a></li>
+              )
+            })}
+          </ul>
+        </div>
+      )}
+
+      {c.kind === 'texto' && (
+        <div class="caja-luz tarjeta tarjeta--texto">
+          <h2>{c.titulo}</h2>
+          <p>{c.texto}</p>
+          <p class="mini-enlaces">{c.enlaces.map((slug) => <a href={`/soluciones/${slug}`}>{sol(slug).nombre} <Icon name="arrow" /></a>)}</p>
+        </div>
+      )}
+    </div>
+  ))}
+</section>
+
+<script>
+  import { boot } from './street-video'
+  boot(document.getElementById('calle')!)
+</script>
+
+<style>
+  .calle { position: relative; background: var(--noche-hondo); }
+  .escenario { display: none; }
+
+  /* without the video: each moment is a full-height still with its card */
+  .momento { position: relative; min-height: 100svh; display: grid; align-items: center; padding: 6rem var(--gutter) 3rem; overflow: clip; }
+  .foto { position: absolute; inset: 0; z-index: 0; }
+  .foto img { width: 100%; height: 100%; object-fit: cover; }
+  .momento::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, rgba(8, 26, 36, 0.55) 0%, rgba(8, 26, 36, 0) 55%); pointer-events: none; }
+  .tarjeta { position: relative; z-index: 1; }
+
+  /* with the video: a sticky stage, and every card placed in the scroll where its moment plays */
+  :global(html.con-video) .calle { height: calc(var(--frames) * 4.5svh + 100svh); }
+  :global(html.con-video) .escenario { display: block; position: sticky; top: 0; height: 100svh; z-index: 0; overflow: hidden; }
+  :global(html.con-video) .video { width: 100%; height: 100%; display: block; }
+  :global(html.con-video) .momento {
+    position: absolute; left: 0; right: 0; height: 100svh; min-height: 0;
+    top: calc(var(--at) * (100% - 100svh)); pointer-events: none;
+  }
+  :global(html.con-video) .momento .tarjeta { pointer-events: auto; }
+  :global(html.con-video) .foto, :global(html.con-video) .momento::after { display: none; }
+  .velo { position: absolute; inset: 0; pointer-events: none; background: linear-gradient(90deg, rgba(8, 26, 36, 0.45) 0%, rgba(8, 26, 36, 0) 45%), linear-gradient(0deg, rgba(8, 26, 36, 0.35) 0%, rgba(8, 26, 36, 0) 25%); }
+
+  /* the story clock: a little lit sign that rolls to each new time */
+  .reloj {
+    position: absolute; right: var(--gutter); bottom: clamp(1rem, 4vh, 2.5rem); z-index: 2;
+    display: grid; justify-items: end; gap: 0.15rem; padding: 0.7rem 1rem 0.6rem;
+    background: rgba(8, 26, 36, 0.78); border: 2px solid rgba(233, 162, 75, 0.55); border-radius: 3px;
+    color: var(--cal); text-align: right; min-width: 11rem;
+  }
+  .reloj-hora { font: 400 clamp(1.8rem, 3.4vw, 2.6rem)/1 var(--f-rotulo); letter-spacing: 0.02em; color: #ffd9a3; font-variant-numeric: tabular-nums; }
+  .reloj-lugar { font: 600 0.95rem/1.2 var(--f-texto); color: var(--texto-suave); }
+  .reloj.cambia .reloj-hora, .reloj.cambia .reloj-lugar { animation: rueda 520ms var(--ease-out); }
+  @keyframes rueda { 0% { transform: translateY(0.6em); opacity: 0; filter: blur(3px); } 100% { transform: none; opacity: 1; filter: none; } }
+
+  .tarjeta--intro, .tarjeta--solucion, .tarjeta--texto { max-width: 34rem; }
+  :global(html.con-video) .caja-luz.tarjeta { --luz: 0.2; }
+  :global(html.con-video) .momento.es-actual .caja-luz.tarjeta { --luz: 1; }
+  .tarjeta--intro h1 { font-size: clamp(2.4rem, 5.6vw, 4.6rem); }
+  .tarjeta--intro h1 span { display: block; color: var(--rotulo-hondo); }
+  .tarjeta p { margin-top: 1rem; font-size: 1.1rem; color: var(--tinta-suave); max-width: 60ch; }
+  .acciones { display: flex; flex-wrap: wrap; gap: 0.75rem; margin-top: 1.5rem; }
+  .baja { display: inline-flex; align-items: center; gap: 0.4rem; margin-top: 1.25rem; color: var(--tinta-suave); font-weight: 600; text-decoration: none; }
+  .baja svg { width: 18px; height: 18px; animation: baja 1.8s var(--ease-out) infinite; }
+  @keyframes baja { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(4px); } }
+
+  .tarjeta--notas { justify-self: start; max-width: 26rem; }
+  .tarjeta--notas h2 {
+    display: inline-block; font-size: clamp(1.6rem, 3vw, 2.2rem); color: var(--cal); padding: 0.25em 0.5em 0.2em;
+    background: rgba(8, 26, 36, 0.72); border: 2px solid rgba(244, 241, 224, 0.35); border-radius: 2px;
+  }
+  .tarjeta--notas ul { list-style: none; margin: 1rem 0 0; padding: 0; display: grid; gap: 0.7rem; }
+  .tarjeta--notas li {
+    font: 600 clamp(1.45rem, 2.4vw, 1.8rem)/1.15 var(--f-mano); color: #1c2e6e;
+    background: repeating-linear-gradient(180deg, #fcf7e4 0 1.55rem, #a0bed7 1.55rem calc(1.55rem + 1px));
+    padding: 0.55rem 1rem 0.5rem 1.4rem; border-left: 2px solid #dc7878;
+    box-shadow: 0 12px 22px -12px rgba(0, 0, 0, 0.75);
+    transform: rotate(var(--r, -1deg)); width: fit-content; max-width: 100%;
+  }
+  .tarjeta--notas li:nth-child(2) { --r: 1.2deg; margin-left: 1.2rem; }
+  .tarjeta--notas li:nth-child(3) { --r: -0.6deg; margin-left: 0.4rem; }
+
+  .tarjeta--solucion h2, .tarjeta--texto h2 { font-size: clamp(1.9rem, 3.6vw, 3rem); }
+  .enlaces { list-style: none; margin: 1.25rem 0 0; padding: 0; display: grid; gap: 0.5rem; }
+  .enlaces a {
+    display: flex; align-items: center; gap: 0.75rem; text-decoration: none; color: var(--tinta);
+    padding: 0.7rem 0.9rem; border: 2px solid var(--tinta); border-radius: 2px; background: rgba(255, 255, 255, 0.45);
+    transition: background-color 200ms, transform 220ms var(--ease-out);
+  }
+  .enlaces a:hover { background: #fff; transform: translateX(3px); }
+  .enlace-nombre { font: 400 1.2rem/1 var(--f-rotulo); letter-spacing: 0.02em; text-transform: uppercase; }
+  .enlaces .horario { margin-left: auto; }
+  .enlaces svg, .mini-enlaces svg { width: 18px; height: 18px; flex: none; }
+  .mini-enlaces { display: flex; flex-wrap: wrap; gap: 0.5rem 1.25rem; }
+  .mini-enlaces a { display: inline-flex; align-items: center; gap: 0.35rem; color: var(--rotulo-hondo); font-weight: 700; text-decoration: none; }
+  .mini-enlaces a:hover { text-decoration: underline; }
+
+  @media (orientation: portrait), (max-width: 720px) {
+    .momento { align-items: end; padding-bottom: 6.5rem; }
+    .momento--problema { align-items: start; padding-top: 5.5rem; }
+    .momento::after, .velo { background: linear-gradient(0deg, rgba(8, 26, 36, 0.7) 0%, rgba(8, 26, 36, 0) 55%); }
+    .caja-luz::before, .caja-luz::after { height: 0; }
+    .reloj { top: 4.4rem; bottom: auto; right: 0.75rem; min-width: 0; padding: 0.45rem 0.7rem; }
+    .reloj-hora { font-size: 1.5rem; }
+    .reloj-lugar { font-size: 0.8rem; }
+  }
+</style>

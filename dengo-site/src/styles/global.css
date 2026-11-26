@@ -2,6 +2,10 @@
 @import '@fontsource/anton/400.css';
 @import '@fontsource/caveat/600.css';
 @import '@fontsource-variable/source-sans-3';
+@import '@fontsource/barlow-semi-condensed/600.css';
+@import '@fontsource/barlow-semi-condensed/800.css';
+@import '@fontsource/hanken-grotesk/400.css';
+@import '@fontsource/hanken-grotesk/600.css';
 
 :root {
   --noche: #0e2a38;
@@ -24,6 +28,14 @@
   --f-rotulo: 'Anton', 'Arial Narrow', sans-serif;
   --f-texto: 'Source Sans 3 Variable', 'Segoe UI', sans-serif;
   --f-mano: 'Caveat', cursive;
+  /* «Nomenclatura»: the city plan by day, enamel street plates */
+  --f-placa: 'Barlow Semi Condensed', 'Arial Narrow', sans-serif;
+  --f-plano: 'Hanken Grotesk', 'Segoe UI', sans-serif;
+  --plano: #f7f6f0;
+  --plano-linea: rgba(24, 72, 95, 0.09);
+  --esmalte: #18485f;
+  --esmalte-borde: #f7f6f0;
+  --grafito: #2b2f33;
 
   --gutter: clamp(1rem, 4vw, 3rem);
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);

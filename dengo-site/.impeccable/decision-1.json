@@ -1,0 +1,71 @@
+{
+  "title": "Elige el mundo visual de dengogt.com",
+  "question": "La tirada asignó «Noche de barrio». Quédate con ella, toma una alternativa o pide otra tirada.",
+  "options": [
+    {
+      "id": "assigned", "kind": "assigned", "kicker": "LA TIRADA",
+      "label": "Noche de barrio",
+      "lineage": "Calles de barrio guatemaltecas de noche: luz de sodio, cables y rótulos de tienda retroiluminados",
+      "thesis": "La página es la calle de noche: cada solución es un rótulo que se enciende.",
+      "palette": ["#0E2A38", "#E9A24B", "#D87F53", "#F4F1E0", "#3B5563"],
+      "materials": ["render nocturno realista", "cajas de luz de rótulo", "cal y lámina"],
+      "viewport": "La calle a pantalla completa; el titular cuelga como rótulo luminoso y «Cotiza» es el rótulo naranja encendido.",
+      "risk": "Si el render no llega a realista, la noche parece videojuego: depende de las pruebas de look.",
+      "raised": [
+        {"from": "cyworld-minihompy-room", "raise": "La calle se mantiene entera en cualquier pantalla; los textos se reacomodan alrededor de ella."},
+        {"from": "dream-surreal-impossible-worlds-luminescent-alien-understory", "raise": "Los destinos se anuncian con luz: al acercarte, el edificio enlazado se ilumina antes del clic."},
+        {"from": "food-fermentation-culinary-theater-pickling-brine-calendar", "raise": "Cada solución lleva su franja de estado (disponible / en desarrollo) como el horario pintado de una tienda."},
+        {"from": "pop-culture-shelf-city-pop-airbrush", "raise": "Todo el sitio cuelga de una sola línea de calle; las secciones son paradas sobre ella."},
+        {"from": "digital-design-canon-teletext-weather-mosaic", "raise": "Cada parada tiene su propia dirección en la URL, así se puede compartir «la tienda»."}
+      ],
+      "html": "C:/denis/DENGO-POS/dengo-site/.impeccable/mocks/decision/assigned.html",
+      "comp": ".impeccable/mocks/decision/assigned.webp"
+    },
+    {
+      "id": "model-pick", "kind": "pick", "kicker": "IMPECCABLE’S PICK",
+      "label": "Nomenclatura",
+      "lineage": "Placas esmaltadas de calle y zona de la Ciudad de Guatemala y sus planos de cuadrícula",
+      "thesis": "Cada problema tiene una dirección exacta, y DENGO sabe llegar.",
+      "palette": ["#18485F", "#F7F6F0", "#D87F53", "#2B2F33"],
+      "materials": ["lámina esmaltada con remaches", "plano de cuadrícula"],
+      "viewport": "Placas de calle como titulares y navegación sobre la calle nocturna; la cuadrícula del plano ordena las soluciones.",
+      "risk": "Puede sentirse municipal y frío si la placa domina a la calle; es la opción más ordenada y menos espectacular.",
+      "html": "C:/denis/DENGO-POS/dengo-site/.impeccable/mocks/decision/model-pick.html",
+      "comp": ".impeccable/mocks/decision/model-pick.webp"
+    },
+    {
+      "id": "challenger-seven-segment", "kind": "challenger", "catalogId": "signals-instruments-seven-segment-alarm-clock",
+      "label": "El display de la caja",
+      "verdict": "competitive",
+      "lineage": "Displays de siete segmentos: caja registradora, báscula y precios de gasolinera",
+      "thesis": "Los números que todo negocio mira, encendiéndose cuando el problema se resuelve.",
+      "palette": ["#0B0D0C", "#F0A23C", "#1E2220", "#F4F1E0"],
+      "materials": ["segmentos LED ámbar", "celdas apagadas visibles"],
+      "viewport": "Un display gigante cuenta de 0.00 al total del día mientras la calle aparece detrás.",
+      "case": "Funde bien con la tienda y el POS y el público lo reconoce al instante; pierde en claridad porque DENGO es más que un punto de venta.",
+      "risk": "Encierra a DENGO en el POS y en lo retro.",
+      "html": "C:/denis/DENGO-POS/dengo-site/.impeccable/mocks/decision/challenger.html",
+      "comp": ".impeccable/mocks/decision/challenger.webp",
+      "hero": "https://impeccable.style/worlds/cards/signals-instruments-seven-segment-alarm-clock-hero.webp"
+    },
+    {"id": "challenger-minihompy", "kind": "challenger", "catalogId": "cyworld-minihompy-room", "label": "Cuarto isométrico", "verdict": "declined", "lineage": "Minihompy: cuarto en miniatura que decoras", "thesis": "DENGO como cuarto que amueblas con módulos.", "palette": ["#F6D7E3", "#CFE6F2", "#FFF4C9"], "materials": ["isometría pastel"], "viewport": "Un cuarto isométrico con módulos de DENGO como muebles.", "risk": "Infantil para un dueño de negocio.", "case": "Funde mal: el dueño de negocio no se reconoce en un cuarto pastel.", "kept": "La escena se queda entera a cualquier tamaño.", "hero": "https://impeccable.style/worlds/cards/cyworld-minihompy-room-hero.webp"},
+    {"id": "challenger-understory", "kind": "challenger", "catalogId": "dream-surreal-impossible-worlds-luminescent-alien-understory", "label": "Bosque luminoso", "verdict": "declined", "lineage": "Sotobosque alienígena bioluminiscente", "thesis": "Los caminos se iluminan al acercarte.", "palette": ["#0A0F0C", "#59E3D6", "#B79CF0"], "materials": ["luz bioluminiscente"], "viewport": "Un bosque oscuro donde las soluciones brillan.", "risk": "Ajeno a Guatemala y a los negocios.", "case": "Funde mal: nada del público vive ahí.", "kept": "Los destinos se anuncian con luz.", "hero": "https://impeccable.style/worlds/cards/dream-surreal-impossible-worlds-luminescent-alien-understory-hero.webp"},
+    {"id": "challenger-brine", "kind": "challenger", "catalogId": "food-fermentation-culinary-theater-pickling-brine-calendar", "label": "Frascos de encurtido", "verdict": "declined", "lineage": "Calendario de encurtidos en frascos", "thesis": "Soluciones como frascos en una repisa.", "palette": ["#EADFC8", "#E8735A", "#7FA650"], "materials": ["vidrio", "etiqueta kraft"], "viewport": "Repisa de frascos etiquetados.", "risk": "Sin relación con software ni con el público.", "case": "Funde mal en ambos ejes.", "kept": "Cada pieza lleva su franja de estado.", "hero": "https://impeccable.style/worlds/cards/food-fermentation-culinary-theater-pickling-brine-calendar-hero.webp"},
+    {"id": "challenger-teletext", "kind": "challenger", "catalogId": "digital-design-canon-teletext-weather-mosaic", "label": "Teletexto", "verdict": "declined", "lineage": "Páginas de teletexto en mosaico", "thesis": "Soluciones como páginas numeradas.", "palette": ["#000000", "#FFFF00", "#00C0C0", "#FF0000"], "materials": ["mosaico de bloques"], "viewport": "Índice de teletexto.", "risk": "Retro-novedad sin arraigo local.", "case": "Funde mal: el teletexto no fue parte de la vida del público.", "kept": "Cada parada con su dirección propia en la URL.", "hero": "https://impeccable.style/worlds/cards/digital-design-canon-teletext-weather-mosaic-hero.webp"},
+    {"id": "challenger-citypop", "kind": "challenger", "catalogId": "pop-culture-shelf-city-pop-airbrush", "label": "Aerógrafo city-pop", "verdict": "declined", "lineage": "Portadas city-pop con atardecer en aerógrafo", "thesis": "Una costa al atardecer con estaciones.", "palette": ["#F7B7A3", "#A7D3F2", "#7FD1C7"], "materials": ["aerógrafo", "cromo"], "viewport": "Horizonte de atardecer con logo cromado.", "risk": "Nostalgia ajena; parece portada de disco.", "case": "Funde mal; recuerda a las camionetas pintadas pero no a los negocios.", "kept": "Todo cuelga de una sola línea; las secciones son paradas.", "hero": "https://impeccable.style/worlds/cards/pop-culture-shelf-city-pop-airbrush-hero.webp"}
+  ],
+  "reroll": { "registers": ["safer", "bolder"] },
+  "canon": true,
+  "canonCard": {
+    "kind": "canon", "label": "El estándar de la categoría",
+    "thesis": "La página de estudio tech de siempre, hecha impecable.",
+    "palette": ["#0B0B10", "#7C5CFF", "#F5F5F7"],
+    "materials": ["degradados", "objeto 3D abstracto", "tarjetas"],
+    "viewport": "Titular centrado sobre fondo oscuro con un objeto 3D brillante y una fila de tarjetas.",
+    "risk": "Igual a cualquier estudio de software, por diseño.",
+    "html": "C:/denis/DENGO-POS/dengo-site/.impeccable/mocks/decision/canon.html",
+    "comp": ".impeccable/mocks/decision/canon.webp"
+  },
+  "steer": true,
+  "buildPath": { "value": "code" }
+}

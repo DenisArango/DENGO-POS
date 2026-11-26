@@ -687,42 +687,84 @@ def keys_mode(s, hexa):
 # ───────────────────────── homepage v2: one continuous camera move, played by the scroll
 # aerial → front of the whole street → for each place: close in, the hexagon swallows the notes, a floating
 # screen with the system comes out, the place lights up, back out to the front → dawn.
-F_INTRO, F_STOP, F_DAWN = 60, 90, 40
-FRONT_CAM = ((39, -36, 3.2), (39, 2, 5.2), 22)
-CLOCK = ['7:40 p. m.', '8:05 p. m.', '8:40 p. m.', '9:15 p. m.', '9:50 p. m.', '10:30 p. m.', '6:00 a. m.']
-
-def timeline():
-    """Frame where each chapter starts: intro, the five places, dawn, end."""
-    marks = {'intro': 0}
-    f = F_INTRO
-    for role in ORDER:
-        marks[role] = f; f += F_STOP
-    marks['amanecer'] = f; marks['fin'] = f + F_DAWN
-    return marks
-
 def kv(socket, value, frame):
     socket.default_value = value; socket.keyframe_insert('default_value', frame=frame)
 
+def fcurves_of(idblock):
+    """F-curves of an animated datablock (Blender 5 layered actions, with the legacy path as fallback)."""
+    ad = idblock.animation_data
+    if not ad or not ad.action: return []
+    act = ad.action
+    try:
+        return list(act.fcurves)
+    except AttributeError:
+        out = []
+        for layer in act.layers:
+            for strip in layer.strips:
+                cb = strip.channelbag(ad.action_slot)
+                if cb: out += list(cb.fcurves)
+        return out
+
+def add_noise(idblock, path, strength, scale, index=None):
+    for fc in fcurves_of(idblock):
+        if fc.data_path == path and (index is None or fc.array_index == index):
+            m = fc.modifiers.new('NOISE'); m.strength = strength; m.scale = scale; m.phase = random.uniform(0, 100)
+
+def center_origin(objs):
+    """plane()/box() bake their transform; move the origin back to the middle so they can turn and scale in place."""
+    bpy.ops.object.select_all(action='DESELECT')
+    for o in objs: o.select_set(True)
+    bpy.context.view_layer.objects.active = objs[0]
+    bpy.ops.object.origin_set(type='ORIGIN_GEOMETRY', center='BOUNDS')
+    bpy.ops.object.select_all(action='DESELECT')
+
+def pop(o, frame, full=1.0, length=10):
+    """Appears with an overshoot: nothing → 118 % → 95 % → 100 %."""
+    base = o.scale.copy() if full == 1.0 else Vector((full, full, full))
+    for df, k in ((0, 0.001), (int(length * 0.6), 1.18), (int(length * 0.8), 0.95), (length, 1.0)):
+        o.scale = base * k; o.keyframe_insert('scale', frame=frame + df)
+
+def sparks(name, frame, at, count=26, colour=(1.0, 0.62, 0.3)):
+    """A burst of little glowing sparks flying out from a point, falling a bit and fading."""
+    mat = flat(f'{name}_m', colour, emission=40)
+    for k in range(count):
+        bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=1, radius=0.045, location=at)
+        sp = bpy.context.object; sp.name = f'{name}_{k}'; sp.data.materials.append(mat)
+        d = Vector((random.uniform(-1, 1), random.uniform(-0.6, 0.6), random.uniform(-0.3, 1))).normalized() * random.uniform(1.4, 3.2)
+        sp.scale = (0.001,) * 3; sp.keyframe_insert('scale', frame=frame - 1); sp.keyframe_insert('location', frame=frame)
+        sp.scale = (1,) * 3; sp.keyframe_insert('scale', frame=frame)
+        sp.location = at + d * 0.6 + Vector((0, 0, 0.25)); sp.keyframe_insert('location', frame=frame + 5)
+        sp.location = at + d + Vector((0, 0, -0.9)); sp.keyframe_insert('location', frame=frame + 16)
+        sp.scale = (0.001,) * 3; sp.keyframe_insert('scale', frame=frame + 16)
+
+def flicker(fa, setters, on, off):
+    """Fluorescent start: on/off a few times, then stays on. setters(value, frame) keyframe the lights."""
+    pattern = [off, on * 0.8, off, off, on, on * 0.2, on, on]
+    for k, v in enumerate(pattern):
+        setters(v, fa + k * 2)
+
 def light_up(role, fa, fb):
-    """Keyframes the place going from dark to lit between frames fa and fb."""
-    for L in interior_lights.get(role, []):
-        L.data.energy = 4; L.data.keyframe_insert('energy', frame=fa)
-        L.data.energy = 140; L.data.keyframe_insert('energy', frame=fb)
-    def em(m, a, b):
+    """The place goes from dark to lit: tubes flicker on, then the interior, sign and counter screen."""
+    def em(m, a, b, f1, f2):
         sock = m.node_tree.nodes['Principled BSDF'].inputs['Emission Strength']
-        kv(sock, a, fa); kv(sock, b, fb)
-    if role in interior_mats: em(interior_mats[role], 0.03, 0.55)
-    for m in tubes.get(role, []): em(m, 0.0, 25.0)
-    if role in screen_mats: em(screen_mats[role], 0.0, 3.5)
+        kv(sock, a, f1); kv(sock, b, f2)
+    def tube_set(v, f):
+        for m in tubes.get(role, []): kv(m.node_tree.nodes['Principled BSDF'].inputs['Emission Strength'], v, f)
+        for L in interior_lights.get(role, []): L.data.energy = 4 + v * 5.4; L.data.keyframe_insert('energy', frame=f)
+    tube_set(0, fa - 1)
+    flicker(fa, tube_set, 25.0, 0.0)
+    if role in interior_mats: em(interior_mats[role], 0.03, 0.55, fa, fb)
+    if role in screen_mats: em(screen_mats[role], 0.0, 3.5, fa + 6, fb)
     S = sign_lights.get(role)
     if S:
-        S.data.energy = 0; S.data.keyframe_insert('energy', frame=fa)
-        S.data.energy = 220; S.data.keyframe_insert('energy', frame=fb)
+        S.data.energy = 0; S.data.keyframe_insert('energy', frame=fa + 4)
+        S.data.energy = 260; S.data.keyframe_insert('energy', frame=fb)
 
 def dawn_world(fa, fb):
     w = bpy.context.scene.world; nt = w.node_tree; n = nt.nodes
     night = n['Background']; out = n['World Output']
-    sky = n.new('ShaderNodeTexSky'); sky.sun_elevation = math.radians(4); sky.sun_rotation = math.radians(70)
+    sky = n.new('ShaderNodeTexSky'); sky.name = 'sky'; sky.sun_rotation = math.radians(70)
+    sky.sun_elevation = math.radians(2); sky.keyframe_insert('sun_elevation', frame=fa)
     day = n.new('ShaderNodeBackground'); day.inputs['Strength'].default_value = 0.12; link(nt, sky.outputs['Color'], day.inputs['Color'])
     mix = n.new('ShaderNodeMixShader'); link(nt, night.outputs['Background'], mix.inputs[1]); link(nt, day.outputs['Background'], mix.inputs[2])
     link(nt, mix.outputs['Shader'], out.inputs['Surface'])
@@ -731,8 +773,96 @@ def dawn_world(fa, fb):
         if o.get('street_lamp'):
             o.data.energy = 3200; o.data.keyframe_insert('energy', frame=fa)
             o.data.energy = 0; o.data.keyframe_insert('energy', frame=fb)
+    for m in bpy.data.materials:  # the bulbs themselves go dark too
+        if m.name.startswith('bulbm_'):
+            sock = m.node_tree.nodes['Principled BSDF'].inputs['Emission Strength']; kv(sock, 60, fa); kv(sock, 0, fb)
     haze = bpy.data.materials['haze'].node_tree.nodes['Principled Volume'].inputs['Density']
     kv(haze, 0.0035, fa); kv(haze, 0.0, fb)
+    return sky
+
+# chapters of the homepage video; the web reads them from timeline.json for the story clock
+F_INTRO, F_STOP, F_DAWN, F_GROW, F_END = 60, 96, 44, 156, 36
+FRONT_CAM = ((39, -36, 3.2), (39, 2, 5.2), 22)
+SHOP_CAM = ((12.5, -9.6, 1.7), (12.5, 2.0, 3.3), 21)
+CLOCK = {'intro': '7:40 p. m.', 'tienda': '8:05 p. m.', 'oficina': '8:40 p. m.', 'restaurante': '9:15 p. m.', 'colegio': '9:50 p. m.',
+         'farmacia': '10:30 p. m.', 'amanecer': '6:00 a. m.', 'crece': '7:00 a. m.', 'factura': 'Semanas después', 'pedidos': 'Meses después',
+         'piso2': 'Un día'}
+
+def timeline():
+    marks = {'intro': 0}
+    f = F_INTRO
+    for role in ORDER:
+        marks[role] = f; f += F_STOP
+    marks['amanecer'] = f; f += F_DAWN
+    marks['crece'] = f
+    marks['factura'] = f + 30; marks['pedidos'] = f + 72; marks['piso2'] = f + 112
+    f += F_GROW
+    marks['calle'] = f; marks['fin'] = f + F_END
+    return marks
+
+PEOPLE_DIR = os.path.join(CACHE, 'people', 'mixamo')  # Mixamo characters (free for commercial renders), not versioned
+
+def person(fname, loc, facing, height, start, walk_to=None, end=None):
+    """Imports a Mixamo FBX, sizes it, makes its clip loop, places it, and keeps it hidden until `start`.
+    facing: direction in degrees (0 = walking towards +X). walk_to: where it is by frame `end`."""
+    path = os.path.join(PEOPLE_DIR, fname)
+    if not os.path.exists(path): print('SIN PERSONA', fname); return None
+    before = set(bpy.data.objects)
+    bpy.ops.import_scene.fbx(filepath=path)
+    new = [o for o in bpy.data.objects if o not in before]
+    arm = next(o for o in new if o.type == 'ARMATURE'); meshes = [o for o in new if o.type == 'MESH']
+    bpy.context.view_layer.update()
+    top = max((o.matrix_world @ v.co).z for o in meshes for v in list(o.data.vertices)[::40])
+    arm.scale = arm.scale * (height / top)
+    for o in meshes:  # Mixamo materials come out glossy as plastic; cloth and skin are matte
+        for m in o.data.materials:
+            if m and m.use_nodes and 'Principled BSDF' in m.node_tree.nodes:
+                b = m.node_tree.nodes['Principled BSDF']
+                if not b.inputs['Roughness'].is_linked: b.inputs['Roughness'].default_value = 0.72
+                b.inputs['Specular IOR Level'].default_value = 0.25
+    for fc in fcurves_of(arm):  # the walk/talk clip repeats forever
+        if not any(md.type == 'CYCLES' for md in fc.modifiers): fc.modifiers.new('CYCLES')
+    ad = arm.animation_data
+    if ad and ad.action:  # each person starts at a different point of the cycle
+        ad.action_extrapolation = 'HOLD'
+    arm.rotation_euler.z = math.radians(facing + 90)  # Mixamo faces -Y; +90° turns it to walk along +X
+    arm.location = loc; arm.keyframe_insert('location', frame=start)
+    if walk_to is not None:
+        arm.location = walk_to; arm.keyframe_insert('location', frame=end)
+        for fc in fcurves_of(arm):
+            if fc.data_path == 'location':
+                for kp in fc.keyframe_points: kp.interpolation = 'LINEAR'
+    for o in meshes:  # nobody on the street at night
+        o.hide_render = True; o.keyframe_insert('hide_render', frame=0)
+        o.hide_render = False; o.keyframe_insert('hide_render', frame=start)
+    return arm
+
+def street_life(marks):
+    """Morning: people walk both sidewalks, someone chats outside La Bendición, a customer at its counter."""
+    a = marks['amanecer'] + 18; z = 0.18; fin = marks['fin']
+    speed = 1.25 / 24  # metres per frame (24 fps walk clip)
+    def walker(f, x0, y, direction, height):
+        x1 = x0 + direction * speed * (fin - a)
+        person(f, (x0, y, z), 0 if direction > 0 else 180, height, a, (x1, y, z), fin)
+    walker('kate-walking.fbx', -2.0, 0.55, 1, 1.60)
+    walker('adam-walking.fbx', 27.0, 0.75, -1, 1.69)
+    # the far sidewalk is right under the shop camera: its walkers stay down the street, seen in the wide shots
+    walker('megan-walking.fbx', 46.0, -8.1, -1, 1.58)
+    walker('josh-walking.fbx', 26.0, -7.8, 1, 1.68)
+    walker('bryce-walking.fbx', 44.0, 0.6, -1, 1.70)
+    walker('louise-walking.fbx', 52.0, -8.2, 1, 1.61)
+    walker('remy_walking.fbx', 58.0, 0.7, -1, 1.66)
+    walker('martha-walking.fbx', 50.0, -7.9, -1, 1.59)
+    # standing still: a customer at the counter (back to us), two neighbours chatting by the shop, two outside the comedor
+    person('martha-standing.fbx', (11.1, FRONT - 0.55, z), 90, 1.58, a)
+    person('j-talking.fbx', (14.6, FRONT - 1.1, z), 10, 1.62, a)
+    person('leonard-talking.fbx', (15.7, FRONT - 1.0, z), 190, 1.68, a)
+    person('louise-talking.fbx', (35.2, FRONT - 1.6, z), -20, 1.60, a)
+    person('brian-talking.fbx', (36.3, FRONT - 1.4, z), 160, 1.67, a)
+
+def DAY_LIGHT(f1, f2, f3):
+    # (frame, sun elevation °, exposure): tuned on Cycles test frames
+    return ((f1, 4, float(arg('--ex1', '0.3'))), (f2, 10, float(arg('--ex2', '-0.4'))), (f3, 16, float(arg('--ex3', '-1.0'))))
 
 def anim_mode(s, hexa):
     marks = timeline()
@@ -742,14 +872,11 @@ def anim_mode(s, hexa):
     gen = os.path.join(CACHE, 'gen')
     set_state([], 0.0)
 
-    # notes: plane() baked their transform, so put each origin back at its centre before animating it
     all_notes = [n for ns in notes_by_role.values() for n in ns]
-    bpy.ops.object.select_all(action='DESELECT')
-    for n in all_notes: n.hide_render = False; n.select_set(True)
-    bpy.context.view_layer.objects.active = all_notes[0]
-    bpy.ops.object.origin_set(type='ORIGIN_GEOMETRY', center='BOUNDS')
-    bpy.ops.object.select_all(action='DESELECT')
-    for n in all_notes: n.keyframe_insert('location', frame=0); n.keyframe_insert('scale', frame=0)
+    for n in all_notes: n.hide_render = False
+    center_origin(all_notes)
+    for n in all_notes:
+        n.keyframe_insert('location', frame=0); n.keyframe_insert('scale', frame=0); n.keyframe_insert('rotation_euler', frame=0)
 
     # camera aimed at an animated empty (Track To): every move is position + target + lens
     cam = camera(*FRONT_CAM)
@@ -760,69 +887,169 @@ def anim_mode(s, hexa):
         cam.location = loc; cam.keyframe_insert('location', frame=frame)
         aim.location = target; aim.keyframe_insert('location', frame=frame)
         cam.data.lens = lens; cam.data.keyframe_insert('lens', frame=frame)
+    def punch(frame, lens):  # a small push-in on the beat of a transformation
+        for df, k in ((0, 1.0), (6, 1.1), (16, 1.03)):
+            cam.data.lens = lens * k; cam.data.keyframe_insert('lens', frame=frame + df)
 
-    # hexagon faces the street and waits in the sky above the middle of it
     sky_spot = Vector((39, -2.0, 15.0))
+    base = hexa.scale.copy()
     def hexa_at(frame, loc, spin=0.0):
         hexa.location = loc; hexa.keyframe_insert('location', frame=frame)
         hexa.rotation_euler = (math.radians(90), 0, spin); hexa.keyframe_insert('rotation_euler', frame=frame)
+    def squash(frame):  # swallows: grows, squeezes, settles
+        for df, k in ((0, 1.0), (6, 1.28), (11, 0.86), (16, 1.06), (20, 1.0)):
+            hexa.scale = base * k; hexa.keyframe_insert('scale', frame=frame + df)
     glow = [c for c in hexa.children if c.type == 'LIGHT'][0]
+    def flash(frame, peak=5000):
+        g = glow.data
+        for df, e in ((0, 400), (6, peak), (16, 400)):
+            g.energy = e; g.keyframe_insert('energy', frame=frame + df)
 
-    # 1. aerial: high above the street looking down, descending to the front view
-    shot(0, (16, -44, 30), (39, 2, 2), 24)  # high and oblique: rooftops, the lit street, the dark neighbourhood
+    # 1. aerial: high and oblique over the dark neighbourhood, descending to the front of the street
+    shot(0, (16, -44, 30), (39, 2, 2), 24)
     shot(F_INTRO - 12, FRONT_CAM[0], FRONT_CAM[1], FRONT_CAM[2])
     hexa_at(0, sky_spot); hexa_at(F_INTRO, sky_spot)
+    hexa.scale = base; hexa.keyframe_insert('scale', frame=0)
 
     spin_total = 0.0
     for i, role in enumerate(ORDER):
         f0 = marks[role]; X = STOP_X[role]
         h = next(l for l in LOTS if l[6] == role)[2]
-        # frame the facade, the notes above it and the hexagon: about h + 3.6 m tall
         tall = h + 3.6; dist = (tall / 2) / math.tan(math.radians(18.6)) * 1.12
         close_loc = (X - 1.0, FRONT - dist, 2.6); close_tgt = (X + 0.6, FRONT, tall / 2)
         shot(f0, FRONT_CAM[0], FRONT_CAM[1], FRONT_CAM[2])
         shot(f0 + 24, close_loc, close_tgt, 30)
-        # the hexagon flies down next to the notes
-        above = Vector((X + 1.6, -2.4, h + 1.3))  # beside the notes, inside the close-up frame
+        above = Vector((X + 1.6, -2.4, h + 1.3))
         hexa_at(f0 + 18, hexa.location.copy(), spin_total)
         hexa_at(f0 + 36, above, spin_total)
-        # the notes fly into it one after another and shrink to nothing
-        for k, n in enumerate(notes_by_role[role]):
+        notes = notes_by_role[role]
+        # the notes get nervous when the camera arrives…
+        for n in notes:
+            r0 = n.rotation_euler.copy()
+            for k, f in enumerate(range(f0 + 24, f0 + 36, 2)):
+                n.rotation_euler = (r0.x + (0.12 if k % 2 else -0.12), r0.y, r0.z + (0.08 if k % 2 else -0.08))
+                n.keyframe_insert('rotation_euler', frame=f)
+            n.rotation_euler = r0; n.keyframe_insert('rotation_euler', frame=f0 + 36)
+        # …then fly into the hexagon in an arc, spinning, one after another
+        for k, n in enumerate(notes):
             start = f0 + 36 + k * 4
+            p0 = n.location.copy(); r0 = n.rotation_euler.copy()
             n.keyframe_insert('location', frame=start); n.keyframe_insert('scale', frame=start)
-            n.location = above; n.scale = (0.02, 0.02, 0.02)
-            n.keyframe_insert('location', frame=start + 12); n.keyframe_insert('scale', frame=start + 12)
-        # it spins and flashes, and the place lights up
+            n.location = (p0 + above) / 2 + Vector((0, -0.8, 1.4)); n.rotation_euler = (r0.x, r0.y + math.pi, r0.z)
+            n.keyframe_insert('location', frame=start + 6); n.keyframe_insert('rotation_euler', frame=start + 6)
+            n.location = above; n.scale = (0.001, 0.001, 0.001); n.rotation_euler = (r0.x, r0.y + math.tau, r0.z)
+            n.keyframe_insert('location', frame=start + 12); n.keyframe_insert('scale', frame=start + 12); n.keyframe_insert('rotation_euler', frame=start + 12)
+        # it swallows them, spins, flashes and throws sparks; the place lights up
+        squash(f0 + 40)
         spin_total += math.tau * 2
-        hexa_at(f0 + 60, above, spin_total)
-        g = glow.data
-        g.energy = 400; g.keyframe_insert('energy', frame=f0 + 50)
-        g.energy = 4000; g.keyframe_insert('energy', frame=f0 + 58)
-        g.energy = 400; g.keyframe_insert('energy', frame=f0 + 66)
-        light_up(role, f0 + 54, f0 + 64)
-        # a floating screen with the system comes out of the hexagon and settles in front of the place
+        hexa_at(f0 + 62, above, spin_total)
+        flash(f0 + 52)
+        sparks(f'spark_{role}', f0 + 56, above.copy())
+        punch(f0 + 52, 30)
+        light_up(role, f0 + 54, f0 + 70)
+        # a floating screen with the system pops out of the hexagon and settles in front of the place
         scr = plane(f'float_{role}', (0, 0, 0), (2.2, 1.375), rot=(0, 0, 0),
                     mat=image_mat(f'floatm_{role}', os.path.join(gen, f'screen_{role}.png'), emission=0.9, rough=0.2))
         scr.rotation_euler = (math.radians(90), 0, math.radians(-12))
-        scr.location = above; scr.scale = (0.01, 0.01, 0.01)
-        scr.keyframe_insert('location', frame=f0 + 58); scr.keyframe_insert('scale', frame=f0 + 58)
-        scr.location = Vector((X + 2.6, FRONT - 2.4, 2.5)); scr.scale = (1, 1, 1)
-        scr.keyframe_insert('location', frame=f0 + 70); scr.keyframe_insert('scale', frame=f0 + 70)
-        # hold, then back out to the front view; the hexagon rises to wait for the next place
-        shot(f0 + 72, close_loc, close_tgt, 30)
-        hexa_at(f0 + 70, above, spin_total)
+        scr.location = above; scr.keyframe_insert('location', frame=f0 + 58)
+        scr.location = Vector((X + 2.6, FRONT - 2.4, 2.5)); scr.keyframe_insert('location', frame=f0 + 68)
+        scr.scale = (1, 1, 1); pop(scr, f0 + 58, length=14)
+        # hold, back out to the front; the hexagon rises to wait for the next place
+        shot(f0 + 78, close_loc, close_tgt, 30)
+        hexa_at(f0 + 74, above, spin_total)
         nxt = Vector((STOP_X[ORDER[i + 1]] - 4, -2.0, 11.0)) if i + 1 < len(ORDER) else sky_spot
         hexa_at(f0 + F_STOP, nxt, spin_total)
 
-    # dawn: street lamps off, the sky changes, the camera rises a little over the lit street
+    # 2. dawn over the whole street
     fd = marks['amanecer']
     shot(fd, FRONT_CAM[0], FRONT_CAM[1], FRONT_CAM[2])
-    shot(marks['fin'], (39, -34, 9.5), (39, 2, 5.5), 22)
-    dawn_world(fd + 6, marks['fin'] - 6)
-    hexa_at(marks['fin'], sky_spot + Vector((0, 0, 2)), spin_total + math.tau)
+    shot(fd + F_DAWN - 4, (39, -34, 6.0), (39, 2, 5.0), 22)
+    sky = dawn_world(fd + 4, fd + F_DAWN)
 
-    # for the web: total frames, where each chapter starts, and its time on the story clock
-    meta = dict(frames=marks['fin'] + 1, marks=marks, clock=dict(zip(['intro', *ORDER, 'amanecer'], CLOCK)))
+    # 3. the day: back to La Bendición, and it grows in front of us
+    g = marks['crece']
+    shot(g + 26, SHOP_CAM[0], SHOP_CAM[1], SHOP_CAM[2])
+    s.view_settings.exposure = 0.6; s.view_settings.keyframe_insert('exposure', frame=fd)
+    for f, el, ex in DAY_LIGHT(fd + F_DAWN, g + 60, marks['fin']):
+        sky.sun_elevation = math.radians(el); sky.keyframe_insert('sun_elevation', frame=f)
+        s.view_settings.exposure = ex; s.view_settings.keyframe_insert('exposure', frame=f)
+    for S in sign_lights.values():  # daylight: sign lamps off
+        S.data.keyframe_insert('energy', frame=fd + F_DAWN); S.data.energy = 0; S.data.keyframe_insert('energy', frame=g + 20)
+    for role in ORDER:  # the floating screens did their job: they fold away before the shop grows
+        scr = bpy.data.objects[f'float_{role}']
+        scr.scale = (1, 1, 1); scr.keyframe_insert('scale', frame=g + 4)
+        scr.scale = (0.001,) * 3; scr.keyframe_insert('scale', frame=g + 14)
+    shop_hexa = Vector((16.5, -2.6, 6.2))
+    hexa_at(g + 24, shop_hexa, spin_total)
+    P = evolucion_props()
+    for objs in P.values():
+        for o in objs: o.hide_render = False
+    old_sign = bpy.data.objects['sign_tienda']
+    center_origin([old_sign, *P['sign2'], *P['promo'], *P['fel'], *P['pedidos']])
+    def hidden_until(objs, frame):
+        for o in objs:
+            o.scale = (0.001,) * 3; o.keyframe_insert('scale', frame=0); o.keyframe_insert('scale', frame=frame - 1)
+            o.scale = (1, 1, 1)
+    # «weeks later»: posters pop up, the sign flips over and shows the new one
+    fa = marks['factura']
+    spin_total += math.tau; hexa_at(fa, shop_hexa, spin_total); flash(fa - 2, 3000); squash(fa - 4)
+    sparks('spark_factura', fa, shop_hexa.copy())
+    for k, o in enumerate(P['promo'] + P['fel']):
+        hidden_until([o], fa + k * 4); pop(o, fa + k * 4, length=10)
+    r = old_sign.rotation_euler.copy()
+    old_sign.keyframe_insert('rotation_euler', frame=fa + 4)
+    old_sign.rotation_euler = (r.x + math.pi / 2, r.y, r.z); old_sign.keyframe_insert('rotation_euler', frame=fa + 10)
+    old_sign.scale = (1, 1, 1); old_sign.keyframe_insert('scale', frame=fa + 10)
+    old_sign.scale = (0.001,) * 3; old_sign.keyframe_insert('scale', frame=fa + 11)
+    for o in P['sign2']:
+        hidden_until([o], fa + 10)
+        r2 = o.rotation_euler.copy(); o.rotation_euler = (r2.x - math.pi / 2, r2.y, r2.z)
+        o.scale = (1, 1, 1); o.keyframe_insert('scale', frame=fa + 10); o.keyframe_insert('rotation_euler', frame=fa + 10)
+        o.rotation_euler = (r2.x + 0.12, r2.y, r2.z); o.keyframe_insert('rotation_euler', frame=fa + 16)
+        o.rotation_euler = r2; o.keyframe_insert('rotation_euler', frame=fa + 20)
+    punch(fa - 2, SHOP_CAM[2])
+    # «months later»: the orders banner unrolls from its top edge, boxes pile up ready to go
+    fp = marks['pedidos']
+    spin_total += math.tau; hexa_at(fp, shop_hexa, spin_total); flash(fp - 2, 3000); squash(fp - 4)
+    sparks('spark_pedidos', fp, shop_hexa.copy())
+    for o in P['pedidos']:
+        top = o.location.z + 0.45
+        hidden_until([o], fp)
+        o.scale = (1, 1, 0.02); o.location.z = top; o.keyframe_insert('scale', frame=fp); o.keyframe_insert('location', frame=fp)
+        o.scale = (1, 1, 1); o.location.z = top - 0.45; o.keyframe_insert('scale', frame=fp + 10); o.keyframe_insert('location', frame=fp + 10)
+    for k, o in enumerate(P['cajas']):
+        hidden_until([o], fp + 8 + k * 3); pop(o, fp + 8 + k * 3, length=8)
+    # «one day»: a second floor drops onto the shop and bounces into place
+    f2 = marks['piso2']
+    spin_total += math.tau * 2; hexa_at(f2, shop_hexa + Vector((0, 0, 2.6)), spin_total); flash(f2 + 10, 6000); squash(f2 + 8)
+    piso = [o for o in P['piso2'] if not o.name.startswith(('ev_vecino', 'ev_vitrina', 'ev_vitf', 'sign_ev_grande'))]
+    for o in P['piso2']:
+        if o not in piso: o.hide_render = True
+    bpy.ops.object.empty_add(location=(0, 0, 0)); rise = bpy.context.object; rise.name = 'piso2_drop'
+    for o in piso: o.parent = rise
+    rise.location = (0, 0, 300); rise.keyframe_insert('location', frame=0); rise.keyframe_insert('location', frame=f2 - 1)  # far out of sight
+    rise.location = (0, 0, 14); rise.keyframe_insert('location', frame=f2)
+    for df, z in ((10, -0.25), (14, 0.18), (18, -0.05), (22, 0.0)):
+        rise.location = (0, 0, z); rise.keyframe_insert('location', frame=f2 + df)
+    sparks('spark_piso2', f2 + 10, Vector((8.0, FRONT - 0.4, 4.3)), count=34, colour=(0.95, 0.9, 0.8))
+    sparks('spark_piso2b', f2 + 10, Vector((17.0, FRONT - 0.4, 4.3)), count=34, colour=(0.95, 0.9, 0.8))
+    for df, k in ((10, 0.0), (11, 0.5), (14, -0.3), (17, 0.0)):  # the camera feels the landing
+        cam.location = (SHOP_CAM[0][0], SHOP_CAM[0][1], SHOP_CAM[0][2] + k * 0.25); cam.keyframe_insert('location', frame=f2 + df)
+    # 4. pull back: the street in daylight, every place lit and working
+    shot(marks['calle'], SHOP_CAM[0], SHOP_CAM[1], SHOP_CAM[2])
+    shot(marks['fin'], (34, -30, 5.5), (36, 2, 4.6), 22)
+    hexa_at(marks['fin'], sky_spot + Vector((-4, 0, 1)), spin_total + math.tau)
+
+    street_life(marks)
+
+    # life everywhere: notes sway, the hexagon floats, the camera breathes like a hand-held shot
+    for n in all_notes:
+        add_noise(n, 'rotation_euler', 0.05, 22)
+        add_noise(n, 'location', 0.05, 30, index=2)
+    add_noise(hexa, 'location', 0.12, 26, index=2)
+    add_noise(cam, 'location', 0.035, 40)
+
+    meta = dict(frames=marks['fin'] + 1, marks=marks, clock=CLOCK)
     os.makedirs(os.path.join(OUT, 'anim'), exist_ok=True)
     with open(os.path.join(OUT, 'anim', 'timeline.json'), 'w', encoding='utf-8') as f:
         json.dump(meta, f, indent=1, ensure_ascii=False)
@@ -832,15 +1059,20 @@ def anim_mode(s, hexa):
 def render_anim(s, preview):
     out = os.path.join(OUT, 'anim', 'preview' if preview else arg('--orient', 'horizontal'))
     os.makedirs(out, exist_ok=True)
-    if preview:
+    if preview or arg('--engine') == 'eevee':  # final: EEVEE at high quality (~20 s/frame vs minutes in Cycles)
         s.render.engine = 'BLENDER_EEVEE'
-        s.eevee.taa_render_samples = 16
+        s.eevee.taa_render_samples = int(arg('--taa', '16'))
         try: s.eevee.use_raytracing = True
         except Exception as e: print('EEVEE', e)
     s.frame_step = int(arg('--step', '1'))
-    s.render.image_settings.file_format = 'JPEG' if preview else 'PNG'
+    s.render.image_settings.file_format = 'JPEG'; s.render.image_settings.quality = 80 if preview else 95
     s.render.filepath = os.path.join(out, 'f')
-    bpy.ops.render.render(animation=True)
+    frames = arg('--frames')
+    if frames:  # a few test frames only
+        for f in map(int, frames.split(',')):
+            s.frame_set(f); s.render.filepath = os.path.join(out, f't{f:04d}'); bpy.ops.render.render(write_still=True)
+    else:
+        bpy.ops.render.render(animation=True)
     print('ANIM', out)
 
 def main():
@@ -856,7 +1088,7 @@ def main():
         set_state([]); bpy.ops.wm.save_as_mainfile(filepath=os.path.join(OUT, 'street.blend')); return
     if '--anim' in argv:
         anim_mode(s, hexa)
-        if '--save' in argv: bpy.ops.wm.save_as_mainfile(filepath=os.path.join(OUT, 'anim', 'street_anim.blend'))
+        if '--blend' in argv: bpy.ops.wm.save_as_mainfile(filepath=os.path.join(OUT, 'anim', 'street_anim.blend'))
         if '--render' in argv: render_anim(s, '--preview' in argv)
         return
     if '--keys' in argv:

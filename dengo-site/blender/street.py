@@ -867,8 +867,16 @@ def DAY_LIGHT(f1, f2, f3):
 def anim_mode(s, hexa):
     marks = timeline()
     s.frame_start, s.frame_end = 0, marks['fin']
-    for o in s.objects:  # the opposite sidewalk's buildings would hide the front view
-        if o.name.startswith('south_'): o.hide_render = True
+    # phones get their own shots: no room for the whole street side by side, so the «front» becomes a look down
+    # the street from the sidewalk, and close-ups come nearer so each place fills the width
+    global FRONT_CAM, SHOP_CAM
+    V = arg('--orient', 'horizontal') == 'vertical'
+    if V:
+        FRONT_CAM = ((-6, -6.6, 2.2), (40, 1, 4.2), 20)
+        SHOP_CAM = ((12.5, -7.5, 1.6), (12.5, 2.0, 4.0), 17)
+    CL = 18 if V else 30
+    for o in s.objects:  # the opposite sidewalk's buildings would hide the wide front view (phones look down the street instead)
+        if o.name.startswith('south_') and not V: o.hide_render = True
     gen = os.path.join(CACHE, 'gen')
     set_state([], 0.0)
 
@@ -906,7 +914,7 @@ def anim_mode(s, hexa):
             g.energy = e; g.keyframe_insert('energy', frame=frame + df)
 
     # 1. aerial: high and oblique over the dark neighbourhood, descending to the front of the street
-    shot(0, (16, -44, 30), (39, 2, 2), 24)
+    shot(0, *(((30, -26, 30), (36, 2, 1), 20) if V else ((16, -44, 30), (39, 2, 2), 24)))
     shot(F_INTRO - 12, FRONT_CAM[0], FRONT_CAM[1], FRONT_CAM[2])
     hexa_at(0, sky_spot); hexa_at(F_INTRO, sky_spot)
     hexa.scale = base; hexa.keyframe_insert('scale', frame=0)
@@ -917,8 +925,9 @@ def anim_mode(s, hexa):
         h = next(l for l in LOTS if l[6] == role)[2]
         tall = h + 3.6; dist = (tall / 2) / math.tan(math.radians(18.6)) * 1.12
         close_loc = (X - 1.0, FRONT - dist, 2.6); close_tgt = (X + 0.6, FRONT, tall / 2)
+        if V: close_loc = (X + 0.4, FRONT - 9.0, 1.7); close_tgt = (X + 0.4, FRONT, tall / 2)
         shot(f0, FRONT_CAM[0], FRONT_CAM[1], FRONT_CAM[2])
-        shot(f0 + 24, close_loc, close_tgt, 30)
+        shot(f0 + 24, close_loc, close_tgt, CL)
         above = Vector((X + 1.6, -2.4, h + 1.3))
         hexa_at(f0 + 18, hexa.location.copy(), spin_total)
         hexa_at(f0 + 36, above, spin_total)
@@ -945,7 +954,7 @@ def anim_mode(s, hexa):
         hexa_at(f0 + 62, above, spin_total)
         flash(f0 + 52)
         sparks(f'spark_{role}', f0 + 56, above.copy())
-        punch(f0 + 52, 30)
+        punch(f0 + 52, CL)
         light_up(role, f0 + 54, f0 + 70)
         # a floating screen with the system pops out of the hexagon and settles in front of the place
         scr = plane(f'float_{role}', (0, 0, 0), (2.2, 1.375), rot=(0, 0, 0),
@@ -955,7 +964,7 @@ def anim_mode(s, hexa):
         scr.location = Vector((X + 2.6, FRONT - 2.4, 2.5)); scr.keyframe_insert('location', frame=f0 + 68)
         scr.scale = (1, 1, 1); pop(scr, f0 + 58, length=14)
         # hold, back out to the front; the hexagon rises to wait for the next place
-        shot(f0 + 78, close_loc, close_tgt, 30)
+        shot(f0 + 78, close_loc, close_tgt, CL)
         hexa_at(f0 + 74, above, spin_total)
         nxt = Vector((STOP_X[ORDER[i + 1]] - 4, -2.0, 11.0)) if i + 1 < len(ORDER) else sky_spot
         hexa_at(f0 + F_STOP, nxt, spin_total)
@@ -963,7 +972,7 @@ def anim_mode(s, hexa):
     # 2. dawn over the whole street
     fd = marks['amanecer']
     shot(fd, FRONT_CAM[0], FRONT_CAM[1], FRONT_CAM[2])
-    shot(fd + F_DAWN - 4, (39, -34, 6.0), (39, 2, 5.0), 22)
+    shot(fd + F_DAWN - 4, *(((-4, -6.6, 3.0), (40, 1, 4.6), 20) if V else ((39, -34, 6.0), (39, 2, 5.0), 22)))
     sky = dawn_world(fd + 4, fd + F_DAWN)
 
     # 3. the day: back to La Bendición, and it grows in front of us
@@ -1037,7 +1046,7 @@ def anim_mode(s, hexa):
         cam.location = (SHOP_CAM[0][0], SHOP_CAM[0][1], SHOP_CAM[0][2] + k * 0.25); cam.keyframe_insert('location', frame=f2 + df)
     # 4. pull back: the street in daylight, every place lit and working
     shot(marks['calle'], SHOP_CAM[0], SHOP_CAM[1], SHOP_CAM[2])
-    shot(marks['fin'], (34, -30, 5.5), (36, 2, 4.6), 22)
+    shot(marks['fin'], *(((4, -6.8, 2.6), (40, 1, 4.8), 20) if V else ((34, -30, 5.5), (36, 2, 4.6), 22)))
     hexa_at(marks['fin'], sky_spot + Vector((-4, 0, 1)), spin_total + math.tau)
 
     street_life(marks)

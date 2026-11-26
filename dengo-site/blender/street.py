@@ -50,7 +50,7 @@ def tex_path(asset, m):
 
 def link(nt, a, b): nt.links.new(a, b)
 
-def pbr(name, asset, tint=None, tint_mix=0.85, scale=1.0, rough=1.0, wet=None, grime=False):
+def pbr(name, asset, tint=None, tint_mix=1.0, scale=1.0, rough=1.0, wet=None, grime=False):
     """Box-projected PBR material from a Poly Haven texture set; optional colour tint (repainted lime wash)
     and optional wet patches (puddles) that drop roughness."""
     m = bpy.data.materials.new(name); m.use_nodes = True
@@ -65,12 +65,16 @@ def pbr(name, asset, tint=None, tint_mix=0.85, scale=1.0, rough=1.0, wet=None, g
     diff = t('diff', False)
     col = diff.outputs['Color'] if diff else None
     if diff and tint:
-        hs = n.new('ShaderNodeHueSaturation'); hs.inputs['Saturation'].default_value = 0.15
+        # lime wash: keep only the texture's light/dark variation, then paint it the tint colour
+        hs = n.new('ShaderNodeHueSaturation'); hs.inputs['Saturation'].default_value = 0.0
         link(nt, col, hs.inputs['Color'])
+        bright = n.new('ShaderNodeBrightContrast'); bright.inputs['Bright'].default_value = 0.18; bright.inputs['Contrast'].default_value = -0.25
+        link(nt, hs.outputs['Color'], bright.inputs['Color'])
         mix = n.new('ShaderNodeMix'); mix.data_type = 'RGBA'; mix.blend_type = 'MULTIPLY'; mix.inputs['Factor'].default_value = tint_mix
-        link(nt, hs.outputs['Color'], mix.inputs['A']); mix.inputs['B'].default_value = (*tint, 1)
-        bright = n.new('ShaderNodeBrightContrast'); bright.inputs['Bright'].default_value = 0.08
-        link(nt, mix.outputs['Result'], bright.inputs['Color']); col = bright.outputs['Color']
+        link(nt, bright.outputs['Color'], mix.inputs['A']); mix.inputs['B'].default_value = (*tint, 1)
+        paint = n.new('ShaderNodeMix'); paint.data_type = 'RGBA'; paint.blend_type = 'MIX'; paint.inputs['Factor'].default_value = 0.3 * tint_mix
+        link(nt, mix.outputs['Result'], paint.inputs['A']); paint.inputs['B'].default_value = (tint[0] * 0.75, tint[1] * 0.75, tint[2] * 0.75, 1)
+        col = paint.outputs['Result']
     if col and grime:
         geo = n.new('ShaderNodeNewGeometry'); sep = n.new('ShaderNodeSeparateXYZ'); link(nt, geo.outputs['Position'], sep.inputs['Vector'])
         mr = n.new('ShaderNodeMapRange'); mr.inputs['From Min'].default_value = 0.0; mr.inputs['From Max'].default_value = 1.1
@@ -79,6 +83,19 @@ def pbr(name, asset, tint=None, tint_mix=0.85, scale=1.0, rough=1.0, wet=None, g
         link(nt, col, dk.inputs['A']); cmb = n.new('ShaderNodeCombineColor')
         for ch in ('Red', 'Green', 'Blue'): link(nt, mr.outputs['Result'], cmb.inputs[ch])
         link(nt, cmb.outputs['Color'], dk.inputs['B']); col = dk.outputs['Result']
+        # rain streaks: noise stretched vertically, strongest near the top
+        mp2 = n.new('ShaderNodeMapping'); mp2.inputs['Scale'].default_value = (2.5, 2.5, 0.3); link(nt, tc.outputs['Object'], mp2.inputs['Vector'])
+        nz = n.new('ShaderNodeTexNoise'); nz.inputs['Scale'].default_value = 3.0; nz.inputs['Detail'].default_value = 6; link(nt, mp2.outputs['Vector'], nz.inputs['Vector'])
+        rp = n.new('ShaderNodeValToRGB'); rp.color_ramp.elements[0].position = 0.45; rp.color_ramp.elements[0].color = (0.62, 0.6, 0.57, 1)
+        rp.color_ramp.elements[1].position = 0.7; rp.color_ramp.elements[1].color = (1, 1, 1, 1); link(nt, nz.outputs['Fac'], rp.inputs['Fac'])
+        st = n.new('ShaderNodeMix'); st.data_type = 'RGBA'; st.blend_type = 'MULTIPLY'; st.inputs['Factor'].default_value = 0.4
+        link(nt, col, st.inputs['A']); link(nt, rp.outputs['Color'], st.inputs['B']); col = st.outputs['Result']
+        # patches where the wall was repainted a slightly different shade
+        vor = n.new('ShaderNodeTexVoronoi'); vor.inputs['Scale'].default_value = 0.6; link(nt, tc.outputs['Object'], vor.inputs['Vector'])
+        pr = n.new('ShaderNodeValToRGB'); pr.color_ramp.elements[0].color = (0.93, 0.93, 0.92, 1); pr.color_ramp.elements[1].color = (1.05, 1.04, 1.02, 1)
+        link(nt, vor.outputs['Distance'], pr.inputs['Fac'])
+        pm = n.new('ShaderNodeMix'); pm.data_type = 'RGBA'; pm.blend_type = 'MULTIPLY'; pm.inputs['Factor'].default_value = 1.0
+        link(nt, col, pm.inputs['A']); link(nt, pr.outputs['Color'], pm.inputs['B']); col = pm.outputs['Result']
     if col: link(nt, col, bsdf.inputs['Base Color'])
     r = t('rough', True)
     rough_out = None
@@ -186,6 +203,13 @@ LOTS = [
     (60, 4, 3.6, 7, 'damaged_plaster', (0.90, 0.62, 0.40), None),
     (64, 8, 4.2, 8, 'painted_plaster_wall', (0.80, 0.93, 0.86), 'farmacia'),
     (72, 7, 3.9, 7, 'peeling_painted_wall', (0.98, 0.84, 0.45), None),
+    # the street keeps going past the last stop
+    (79, 6, 3.5, 7, 'damaged_plaster', (0.6, 0.75, 0.9), None),
+    (85, 8, 4.4, 7, 'painted_plaster_wall', (0.9, 0.55, 0.6), None),
+    (93, 5, 3.3, 7, 'peeling_painted_wall', (0.75, 0.85, 0.55), None),
+    (98, 9, 5.8, 8, 'clay_plaster', (0.95, 0.88, 0.7), None),
+    (107, 6, 3.6, 7, 'damaged_plaster', (0.85, 0.6, 0.4), None),
+    (113, 7, 4.0, 7, 'painted_plaster_wall', (0.55, 0.7, 0.85), None),
 ]
 NOTES = {
     'tienda': ['note_vendi', 'note_inventario', 'note_listas'], 'oficina': ['note_factura', 'note_contingencia'],
@@ -195,6 +219,7 @@ STOP_X = {role: x0 + w / 2 for x0, w, h, d, t, c, role in LOTS if role}
 
 interior_lights = {}  # role -> list of light objects (strength driven by state)
 interior_mats = {}
+tubes = {}
 screen_mats = {}
 sign_lights = {}
 notes_by_role = {}
@@ -253,6 +278,30 @@ def building(x0, w, h, d, texture, tint, role):
             bpy.ops.object.light_add(type='POINT', location=(x0 + 1.4, FRONT - 0.35, 2.55))
             B = bpy.context.object; B.data.energy = 60; B.data.color = (1.0, 0.7, 0.4); B.data.shadow_soft_size = 0.04
             box(f'bulbh_{x0}', (x0 + 1.4, FRONT - 0.35, 2.55), (0.07, 0.07, 0.1), flat(f'bulbhm_{x0}', (1.0, 0.75, 0.45), emission=80))
+    zc = random.choice([(0.25, 0.32, 0.45), (0.45, 0.2, 0.15), (0.2, 0.35, 0.25), (0.55, 0.45, 0.3), (0.3, 0.3, 0.32)])
+    box(f'zocalo_{x0}', (x0 + w / 2, FRONT - 0.025, 0.55), (w - 0.06, 0.04, 0.8), pbr(f'zocm_{x0}', 'painted_concrete', tint=zc, tint_mix=0.95, scale=0.8, grime=True))
+    if role:
+        ox = x0 + w / 2; ow = min(4.2, w - 2.2)
+        wood = flat(f'shelf_{x0}', (0.32, 0.2, 0.12), rough=0.6)
+        goods = [flat(f'good_{x0}_{k}', c, rough=0.4) for k, c in enumerate([(0.75, 0.08, 0.06), (0.9, 0.7, 0.1), (0.1, 0.3, 0.75), (0.85, 0.4, 0.08), (0.15, 0.55, 0.2), (0.9, 0.9, 0.85), (0.5, 0.15, 0.55)])]
+        for side in (-1, 1):  # two wall units left and right inside the room
+            sx = ox + side * (ow / 2 - 0.35)
+            for lvl in range(5):
+                zz = 0.35 + lvl * 0.48
+                box(f'shelfb_{x0}_{side}_{lvl}', (sx, FRONT + 1.2, zz), (0.45, 1.9, 0.03), wood)
+                yy = FRONT + 0.35
+                while yy < FRONT + 2.1:
+                    bw, bh = random.uniform(.08, .2), random.uniform(.12, .34)
+                    box(f'g_{x0}_{side}_{lvl}_{yy:.2f}', (sx + random.uniform(-.06, .06), yy + bw / 2, zz + bh / 2 + 0.015), (0.22, bw, bh), random.choice(goods))
+                    yy += bw + random.uniform(.01, .05)
+        tube_col = (0.88, 0.95, 1.0) if role == 'farmacia' else (1.0, 0.92, 0.8)
+        for k in range(2):
+            t = box(f'tube_{x0}_{k}', (ox - 0.6 + k * 1.2, FRONT + 1.0, 2.82), (0.05, 1.2, 0.05), flat(f'tubem_{x0}_{k}', tube_col, emission=0.0))
+            tubes.setdefault(role, []).append(t.data.materials[0])
+    if random.random() < 0.35:
+        bag = flat('bag', (0.01, 0.01, 0.012), rough=0.15)
+        bpy.ops.mesh.primitive_uv_sphere_add(radius=0.3, location=(x0 + random.uniform(.5, w - .5), FRONT - 0.35, 0.4)); b_ = bpy.context.object
+        b_.scale = (1, 0.8, 0.75); b_.data.materials.append(bag); b_.modifiers.new('d', 'DISPLACE').strength = 0.08
     tank = flat('tinaco', (0.015, 0.015, 0.018), rough=0.45)
     if random.random() < 0.75:
         tx = x0 + random.uniform(1.2, w - 1.2)
@@ -289,21 +338,21 @@ def street():
         bpy.ops.mesh.primitive_cone_add(vertices=96, radius1=rad, radius2=rad * 0.06, depth=hgt, location=(vx, vy, hgt / 2 - 5))
         cn = bpy.context.object; cn.data.materials.append(volc)
         disp = cn.modifiers.new('rough', 'DISPLACE'); tx = bpy.data.textures.new('vt', 'CLOUDS'); tx.noise_scale = 40; disp.texture = tx; disp.strength = 10
-    road = plane('road', (39, -3.5, 0), (110, 7.2), rot=(0, 0, 0), mat=pbr('asphalt', 'road_damaged', scale=0.25, rough=0.9, wet=0.9))
+    road = plane('road', (55, -3.5, 0), (150, 7.2), rot=(0, 0, 0), mat=pbr('asphalt', 'road_damaged', scale=0.25, rough=0.9, wet=0.9))
     walk = pbr('walk', 'concrete_pavement', scale=0.5)
-    box('sidewalk_n', (39, 1.0, 0.09), (110, 2.0, 0.18), walk)
-    box('curb_n', (39, 0.02, 0.1), (110, 0.15, 0.2), pbr('curb', 'painted_concrete', tint=(0.9, 0.85, 0.2), tint_mix=0.6, scale=1.5))
-    box('sidewalk_s', (39, -8.0, 0.09), (110, 2.0, 0.18), walk)
+    box('sidewalk_n', (55, 1.0, 0.09), (150, 2.0, 0.18), walk)
+    box('curb_n', (55, 0.02, 0.1), (150, 0.15, 0.2), pbr('curb', 'painted_concrete', tint=(0.9, 0.85, 0.2), tint_mix=0.6, scale=1.5))
+    box('sidewalk_s', (55, -8.0, 0.09), (150, 2.0, 0.18), walk)
     for x0, w, h, d, t, c, role in LOTS:
         building(x0, w, h, d, t, c, role)
     # south side: a row of low buildings mostly behind the camera, for reflections and bounce
-    for i, x0 in enumerate(range(-8, 90, 9)):
+    for i, x0 in enumerate(range(-8, 128, 9)):
         hh = random.uniform(3.2, 5.0)
         box(f'south_{i}', (x0 + 4.5, -13.5, hh / 2), (8.8, 9, hh), pbr(f'southm_{i}', random.choice(['peeling_painted_wall', 'damaged_plaster', 'clay_plaster']),
             tint=random.choice([(0.8, 0.5, 0.5), (0.5, 0.7, 0.8), (0.9, 0.8, 0.5), (0.7, 0.8, 0.6)]), scale=0.45))
     # electricity poles every ~16 m on the north sidewalk, cables sagging between them
     tops = []
-    for i, x in enumerate(range(3, 86, 16)):
+    for i, x in enumerate(range(3, 118, 16)):
         place('modular_electricity_poles', (x, 0.6, 0.18), rot_z=math.radians(90), collection='preset_01')
         tops.append(Vector((x, 0.6, 8.6)))
         # a sodium street lamp on each pole
@@ -349,7 +398,7 @@ def hexagon():
     bpy.ops.import_curve.svg(filepath=os.path.join(REPO, 'docs', 'brand', 'Logo_simbolo_dengo.svg'))
     parts = [o for o in bpy.context.scene.objects if o not in before and o.type == 'CURVE']
     navy = flat('hex_navy', (0.07, 0.24, 0.33), rough=0.25, metallic=0.7)
-    orange = flat('hex_orange', (0.95, 0.5, 0.25), emission=4.0, rough=0.3)
+    orange = flat('hex_orange', (0.95, 0.42, 0.16), emission=1.2, rough=0.3)
     for o in parts:
         o.data.materials.clear(); o.data.materials.append(orange if 'orange' in o.name else navy)
     # measure the imported symbol, centre it and scale it to 2.4 m tall
@@ -393,9 +442,12 @@ def atmosphere():
 def set_state(lit_roles, dawn=0.0):
     """lit_roles: places already solved (interiors, signs on). dawn: 0 night … 1 morning."""
     for role, lights in interior_lights.items():
-        for L in lights: L.data.energy = 110 if role in lit_roles else 4
+        for L in lights: L.data.energy = 140 if role in lit_roles else 4
+        for L in lights: L.data.color = (0.9, 0.95, 1.0) if role == 'farmacia' else (1.0, 0.8, 0.58)
     for role, m in interior_mats.items():
         m.node_tree.nodes['Principled BSDF'].inputs['Emission Strength'].default_value = 0.55 if role in lit_roles else 0.03
+    for role, ms in tubes.items():
+        for m in ms: m.node_tree.nodes['Principled BSDF'].inputs['Emission Strength'].default_value = 25 if role in lit_roles else 0
     for role, m in screen_mats.items():
         m.node_tree.nodes['Principled BSDF'].inputs['Emission Strength'].default_value = 3.5 if role in lit_roles else 0.0
     for role, S in sign_lights.items():

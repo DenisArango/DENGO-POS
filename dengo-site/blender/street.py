@@ -1,0 +1,472 @@
+"""La calle que se enciende — the whole scene, built from code.
+
+   blender -b --factory-startup --python blender/street.py -- --stills [--samples 128] [--res 1920x1080] [--only noche,tienda]
+   blender -b --factory-startup --python blender/street.py -- --save   (writes renders/street.blend to inspect in the UI)
+
+Needs: python blender/assets.py (CC0 models/textures), python blender/textures.py (signs/notes).
+Street runs along +X. Facades on the north side (y = 2) face -Y; the road is y in [-7, 0].
+"""
+import bpy, math, os, sys, random
+from mathutils import Vector
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+CACHE = os.path.join(HERE, 'cache')
+ROOT = os.path.dirname(HERE)
+REPO = os.path.dirname(ROOT)
+OUT = os.path.join(ROOT, 'renders')
+argv = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
+def arg(name, default=None):
+    return argv[argv.index(name) + 1] if name in argv else default
+random.seed(11)
+
+# ───────────────────────── basics
+def reset():
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    s = bpy.context.scene
+    s.render.engine = 'CYCLES'
+    prefs = bpy.context.preferences.addons['cycles'].preferences
+    prefs.compute_device_type = 'OPTIX'
+    prefs.get_devices()
+    for d in prefs.devices: d.use = d.type == 'OPTIX'
+    s.cycles.device = 'GPU'
+    s.cycles.use_denoising = True
+    s.cycles.denoiser = 'OPTIX'
+    s.cycles.max_bounces = 6
+    s.view_settings.view_transform = 'AgX'
+    s.view_settings.look = 'AgX - Medium High Contrast'
+    s.view_settings.exposure = 0.6
+    return s
+
+def img(path, non_color=False):
+    im = bpy.data.images.load(path, check_existing=True)
+    if non_color: im.colorspace_settings.name = 'Non-Color'
+    return im
+
+def tex_path(asset, m):
+    for ext in ('jpg', 'png'):
+        p = os.path.join(CACHE, 'tex', asset, f'{m}.{ext}')
+        if os.path.exists(p): return p
+    return None
+
+def link(nt, a, b): nt.links.new(a, b)
+
+def pbr(name, asset, tint=None, tint_mix=0.85, scale=1.0, rough=1.0, wet=None, grime=False):
+    """Box-projected PBR material from a Poly Haven texture set; optional colour tint (repainted lime wash)
+    and optional wet patches (puddles) that drop roughness."""
+    m = bpy.data.materials.new(name); m.use_nodes = True
+    nt = m.node_tree; n = nt.nodes; bsdf = n['Principled BSDF']
+    tc = n.new('ShaderNodeTexCoord'); mp = n.new('ShaderNodeMapping'); mp.inputs['Scale'].default_value = (scale, scale, scale)
+    link(nt, tc.outputs['Object'], mp.inputs['Vector'])
+    def t(m_, nc):
+        p = tex_path(asset, m_)
+        if not p: return None
+        node = n.new('ShaderNodeTexImage'); node.image = img(p, nc); node.projection = 'BOX'; node.projection_blend = 0.25
+        link(nt, mp.outputs['Vector'], node.inputs['Vector']); return node
+    diff = t('diff', False)
+    col = diff.outputs['Color'] if diff else None
+    if diff and tint:
+        hs = n.new('ShaderNodeHueSaturation'); hs.inputs['Saturation'].default_value = 0.15
+        link(nt, col, hs.inputs['Color'])
+        mix = n.new('ShaderNodeMix'); mix.data_type = 'RGBA'; mix.blend_type = 'MULTIPLY'; mix.inputs['Factor'].default_value = tint_mix
+        link(nt, hs.outputs['Color'], mix.inputs['A']); mix.inputs['B'].default_value = (*tint, 1)
+        bright = n.new('ShaderNodeBrightContrast'); bright.inputs['Bright'].default_value = 0.08
+        link(nt, mix.outputs['Result'], bright.inputs['Color']); col = bright.outputs['Color']
+    if col and grime:
+        geo = n.new('ShaderNodeNewGeometry'); sep = n.new('ShaderNodeSeparateXYZ'); link(nt, geo.outputs['Position'], sep.inputs['Vector'])
+        mr = n.new('ShaderNodeMapRange'); mr.inputs['From Min'].default_value = 0.0; mr.inputs['From Max'].default_value = 1.1
+        mr.inputs['To Min'].default_value = 0.45; mr.inputs['To Max'].default_value = 1.0; link(nt, sep.outputs['Z'], mr.inputs['Value'])
+        dk = n.new('ShaderNodeMix'); dk.data_type = 'RGBA'; dk.blend_type = 'MULTIPLY'; dk.inputs['Factor'].default_value = 1.0
+        link(nt, col, dk.inputs['A']); cmb = n.new('ShaderNodeCombineColor')
+        for ch in ('Red', 'Green', 'Blue'): link(nt, mr.outputs['Result'], cmb.inputs[ch])
+        link(nt, cmb.outputs['Color'], dk.inputs['B']); col = dk.outputs['Result']
+    if col: link(nt, col, bsdf.inputs['Base Color'])
+    r = t('rough', True)
+    rough_out = None
+    if r:
+        mr = n.new('ShaderNodeMath'); mr.operation = 'MULTIPLY'; mr.inputs[1].default_value = rough
+        link(nt, r.outputs['Color'], mr.inputs[0]); rough_out = mr.outputs['Value']
+    if wet is not None and rough_out:
+        noise = n.new('ShaderNodeTexNoise'); noise.inputs['Scale'].default_value = wet; noise.inputs['Detail'].default_value = 3
+        ramp = n.new('ShaderNodeValToRGB'); ramp.color_ramp.elements[0].position = 0.52; ramp.color_ramp.elements[1].position = 0.56
+        link(nt, noise.outputs['Fac'], ramp.inputs['Fac'])
+        mix = n.new('ShaderNodeMath'); mix.operation = 'MULTIPLY'
+        link(nt, rough_out, mix.inputs[0]); link(nt, ramp.outputs['Color'], mix.inputs[1])
+        add = n.new('ShaderNodeMath'); add.operation = 'ADD'; add.inputs[1].default_value = 0.03
+        link(nt, mix.outputs['Value'], add.inputs[0]); rough_out = add.outputs['Value']
+    if rough_out: link(nt, rough_out, bsdf.inputs['Roughness'])
+    nor = t('nor', True)
+    if nor:
+        nm = n.new('ShaderNodeNormalMap'); link(nt, nor.outputs['Color'], nm.inputs['Color']); link(nt, nm.outputs['Normal'], bsdf.inputs['Normal'])
+    return m
+
+def image_mat(name, path, emission=0.0, rough=0.6, alpha=False):
+    m = bpy.data.materials.new(name); m.use_nodes = True
+    nt = m.node_tree; n = nt.nodes; bsdf = n['Principled BSDF']
+    t = n.new('ShaderNodeTexImage'); t.image = img(path)
+    link(nt, t.outputs['Color'], bsdf.inputs['Base Color'])
+    bsdf.inputs['Roughness'].default_value = rough
+    if emission:
+        link(nt, t.outputs['Color'], bsdf.inputs['Emission Color']); bsdf.inputs['Emission Strength'].default_value = emission
+    if alpha:
+        link(nt, t.outputs['Alpha'], bsdf.inputs['Alpha'])
+    return m
+
+def flat(name, color, emission=0.0, rough=0.5, metallic=0.0):
+    m = bpy.data.materials.new(name); m.use_nodes = True
+    b = m.node_tree.nodes['Principled BSDF']
+    b.inputs['Base Color'].default_value = (*color, 1); b.inputs['Roughness'].default_value = rough; b.inputs['Metallic'].default_value = metallic
+    if emission:
+        b.inputs['Emission Color'].default_value = (*color, 1); b.inputs['Emission Strength'].default_value = emission
+    return m
+
+def box(name, loc, size, mat=None):
+    bpy.ops.mesh.primitive_cube_add(size=1, location=loc)
+    o = bpy.context.object; o.name = name; o.scale = size
+    bpy.ops.object.transform_apply(scale=True)
+    if mat: o.data.materials.append(mat)
+    return o
+
+def plane(name, loc, size, rot=(math.radians(90), 0, 0), mat=None):
+    bpy.ops.mesh.primitive_plane_add(size=1, location=loc, rotation=rot)
+    o = bpy.context.object; o.name = name; o.scale = (size[0], size[1], 1)
+    bpy.ops.object.transform_apply(scale=True)
+    if mat: o.data.materials.append(mat)
+    return o
+
+_models = {}
+def model(asset, collection=None):
+    """Appends a Poly Haven model once and returns a list of its objects (hidden template)."""
+    key = (asset, collection)
+    if key in _models: return _models[key]
+    path = os.path.join(CACHE, 'models', asset, f'{asset}.blend')
+    with bpy.data.libraries.load(path, link=False) as (src, dst):
+        if collection: dst.collections = [collection]
+        else: dst.objects = list(src.objects)
+    objs = []
+    if collection:
+        col = dst.collections[0]; objs = list(col.all_objects)
+    else:
+        objs = [o for o in dst.objects if o]
+    _models[key] = objs
+    return objs
+
+def place(asset, loc, rot_z=0.0, scale=1.0, collection=None, only=None):
+    """Instance of a model (linked data, cheap) at loc."""
+    made = []
+    for o in model(asset, collection):
+        if only and not any(k in o.name for k in only): continue
+        if o.type not in ('MESH', 'EMPTY'): continue
+        if 'LOD1' in o.name or 'graffiti' in o.name: continue
+        c = o.copy(); bpy.context.scene.collection.objects.link(c); made.append(c)
+    # move as a group around the template origin
+    for c in made:
+        c.location = Vector(loc) + Vector((c.location.x * scale * math.cos(rot_z) - c.location.y * scale * math.sin(rot_z),
+                                           c.location.x * scale * math.sin(rot_z) + c.location.y * scale * math.cos(rot_z), c.location.z * scale))
+        c.rotation_euler.z += rot_z; c.scale = c.scale * scale
+    return made
+
+def look_at(obj, target):
+    d = Vector(target) - obj.location
+    obj.rotation_euler = d.to_track_quat('-Z', 'Y').to_euler()
+
+# ───────────────────────── the street
+FRONT = 2.0  # facade plane y
+WARM = (1.0, 0.62, 0.30)  # sodium / warm interior
+
+# x0, width, height, depth, wall texture, tint (lime-wash colour), role
+LOTS = [
+    (0, 6, 3.6, 7, 'peeling_painted_wall', (0.86, 0.47, 0.55), None),
+    (6, 9, 4.2, 8, 'painted_plaster_wall', (0.42, 0.67, 0.86), 'tienda'),
+    (15, 5, 3.4, 7, 'damaged_plaster', (0.95, 0.78, 0.38), None),
+    (20, 8, 6.4, 8, 'clay_plaster', (0.94, 0.91, 0.82), 'oficina'),
+    (28, 4, 3.8, 7, 'blue_plaster_weathered', None, None),
+    (32, 9, 4.0, 8, 'painted_plaster_wall', (0.84, 0.45, 0.30), 'restaurante'),
+    (41, 5, 3.5, 7, 'peeling_painted_wall', (0.55, 0.80, 0.70), None),
+    (46, 14, 6.8, 9, 'painted_plaster_wall', (0.96, 0.95, 0.90), 'colegio'),
+    (60, 4, 3.6, 7, 'damaged_plaster', (0.90, 0.62, 0.40), None),
+    (64, 8, 4.2, 8, 'painted_plaster_wall', (0.80, 0.93, 0.86), 'farmacia'),
+    (72, 7, 3.9, 7, 'peeling_painted_wall', (0.98, 0.84, 0.45), None),
+]
+NOTES = {
+    'tienda': ['note_vendi', 'note_inventario', 'note_listas'], 'oficina': ['note_factura', 'note_contingencia'],
+    'restaurante': ['note_pedidos', 'note_promos'], 'colegio': ['note_hijo', 'note_tareas'], 'farmacia': ['note_ganancia', 'note_excel'],
+}
+STOP_X = {role: x0 + w / 2 for x0, w, h, d, t, c, role in LOTS if role}
+
+interior_lights = {}  # role -> list of light objects (strength driven by state)
+interior_mats = {}
+screen_mats = {}
+sign_lights = {}
+notes_by_role = {}
+
+def building(x0, w, h, d, texture, tint, role):
+    wall = pbr(f'wall_{x0}', texture, tint=tint, scale=0.45, grime=True)
+    body = box(f'bld_{x0}', (x0 + w / 2, FRONT + d / 2, h / 2), (w - 0.06, d, h), wall)
+    # parapet / cornice ledge
+    box(f'ledge_{x0}', (x0 + w / 2, FRONT - 0.08, h - 0.15), (w - 0.06, 0.22, 0.3), wall)
+    cutters = []
+    gen = os.path.join(CACHE, 'gen')
+    if role:
+        # wide shop opening (or the school's gate) + interior room behind it
+        ow, oh = (min(4.2, w - 2.2), 2.7)
+        ox = x0 + w / 2
+        cutters.append(box(f'cut_{x0}', (ox, FRONT + 1.0, oh / 2 + 0.18), (ow, 2.4, oh)))
+        inside = flat(f'room_{x0}', (0.08, 0.06, 0.05), rough=0.9)
+        back = image_mat(f'int_{x0}', os.path.join(gen, 'interior_farmacia.png' if role == 'farmacia' else 'interior_tienda.png' if role in ('tienda',) else 'interior_generic.png'), emission=0.05)
+        box(f'room_{x0}', (ox, FRONT + 2.2, 1.6), (ow + 0.2, 0.05, 3.2), back)
+        interior_mats[role] = back
+        # counter with the system's screen facing the street
+        box(f'counter_{x0}', (ox + ow * 0.18, FRONT + 1.05, 0.65), (1.6, 0.6, 0.95), flat(f'counterm_{x0}', (0.35, 0.22, 0.14), rough=0.55))
+        scr = plane(f'screen_{role}', (ox + ow * 0.18, FRONT + 0.98, 1.38), (0.62, 0.39), rot=(math.radians(80), 0, 0),
+                    mat=image_mat(f'screenm_{role}', os.path.join(gen, f'screen_{role}.png'), emission=0.0, rough=0.2))
+        screen_mats[role] = scr.data.materials[0]
+        box(f'floor_{x0}', (ox, FRONT + 1.1, 0.19), (ow + 0.2, 2.2, 0.02), inside)
+        # interior light: off at night, on when the place is solved
+        bpy.ops.object.light_add(type='AREA', location=(ox, FRONT + 1.0, oh + 0.05))
+        L = bpy.context.object; L.data.shape = 'RECTANGLE'; L.data.size = ow; L.data.size_y = 1.6; L.data.color = (1.0, 0.78, 0.52); L.data.energy = 0
+        L.rotation_euler = (0, 0, 0); interior_lights.setdefault(role, []).append(L)
+        # half-open roller shutter on the opening (closed businesses read as asleep)
+        sh = place('rollershutter_door', (ox, FRONT - 0.05, oh + 0.2), scale=1.0)
+        for s in sh: s.scale.x *= ow / 1.08; s.scale.z *= 0.35; s.location.z = oh - 0.75
+        # painted sign above the opening + a small lamp that lights it when solved
+        sign = plane(f'sign_{role}', (ox, FRONT - 0.13, oh + 0.88), (min(w - 0.6, 5.6), 1.1), mat=image_mat(f'signm_{role}', os.path.join(gen, f'sign_{role}.png'), rough=0.7))
+        bpy.ops.object.light_add(type='SPOT', location=(ox, FRONT - 1.0, oh + 2.2))
+        S = bpy.context.object; S.data.energy = 0; S.data.color = (1, 0.8, 0.55); S.data.spot_size = math.radians(70); look_at(S, (ox, FRONT, oh + 0.9))
+        sign_lights[role] = S
+        # floating handwritten notes above the place
+        for i, nname in enumerate(NOTES[role]):
+            nx = ox - 1.6 + i * 1.7 + random.uniform(-.3, .3)
+            nz = h + 1.2 + (i % 2) * 0.9 + random.uniform(0, .4)
+            note = plane(f'note_{nname}', (nx, FRONT - 1.4 - random.uniform(0, .8), nz), (1.9, 1.35),
+                         rot=(math.radians(88 + random.uniform(-6, 6)), random.uniform(-.15, .15), random.uniform(-.25, .25)),
+                         mat=image_mat(f'notem_{nname}', os.path.join(gen, f'{nname}.png'), emission=0.12, rough=0.9, alpha=True))
+            notes_by_role.setdefault(role, []).append(note)
+    else:
+        # homes: a door and a barred window, dark
+        cutters.append(box(f'cutd_{x0}', (x0 + 1.4, FRONT, 1.1), (1.1, 0.8, 2.2)))
+        cutters.append(box(f'cutw_{x0}', (x0 + w - 2.0, FRONT, 1.6), (1.4, 0.8, 1.1)))
+        box(f'back_{x0}', (x0 + w / 2, FRONT + 0.5, h / 2), (w - 0.2, 0.05, h - 0.2), flat(f'dark_{x0}', (0.02, 0.02, 0.025), rough=1))
+        if random.random() < 0.5:  # some homes have a TV glow
+            bpy.ops.object.light_add(type='POINT', location=(x0 + w - 2.0, FRONT + 0.6, 1.6))
+            P = bpy.context.object; P.data.energy = 25; P.data.color = (0.55, 0.7, 1.0); P.data.shadow_soft_size = 0.3
+        if random.random() < 0.6:  # bare bulb over the door
+            bpy.ops.object.light_add(type='POINT', location=(x0 + 1.4, FRONT - 0.35, 2.55))
+            B = bpy.context.object; B.data.energy = 60; B.data.color = (1.0, 0.7, 0.4); B.data.shadow_soft_size = 0.04
+            box(f'bulbh_{x0}', (x0 + 1.4, FRONT - 0.35, 2.55), (0.07, 0.07, 0.1), flat(f'bulbhm_{x0}', (1.0, 0.75, 0.45), emission=80))
+    tank = flat('tinaco', (0.015, 0.015, 0.018), rough=0.45)
+    if random.random() < 0.75:
+        tx = x0 + random.uniform(1.2, w - 1.2)
+        bpy.ops.mesh.primitive_cylinder_add(radius=0.55, depth=1.15, location=(tx, FRONT + random.uniform(2, d - 2), h + 0.58)); tk = bpy.context.object; tk.data.materials.append(tank)
+        bpy.ops.mesh.primitive_cylinder_add(radius=0.3, depth=0.12, location=(tx, tk.location.y, h + 1.2)); bpy.context.object.data.materials.append(tank)
+    if random.random() < 0.6:  # the unfinished second floor: rebar out of the columns
+        rebar = flat('rebar', (0.18, 0.09, 0.05), rough=0.8, metallic=0.4)
+        for cx in (x0 + 0.25, x0 + w - 0.25):
+            for k in range(4):
+                bpy.ops.mesh.primitive_cylinder_add(radius=0.012, depth=1.1, location=(cx + (k % 2) * 0.12, FRONT + 0.15 + (k // 2) * 0.12, h + 0.55))
+                r = bpy.context.object; r.rotation_euler = (random.uniform(-.08, .08), random.uniform(-.08, .08), 0); r.data.materials.append(rebar)
+    if not role:
+        bars = flat('reja', (0.05, 0.05, 0.05), rough=0.4, metallic=0.8)
+        for k in range(7):
+            box(f'reja_{x0}_{k}', (x0 + w - 2.6 + k * 0.2, FRONT - 0.06, 1.6), (0.02, 0.02, 1.1), bars)
+        for zz in (1.08, 2.12):
+            box(f'rejah_{x0}_{zz}', (x0 + w - 2.0, FRONT - 0.06, zz), (1.4, 0.02, 0.02), bars)
+        if random.random() < 0.55:
+            notice = random.choice(['wall_hielo', 'wall_recargas', 'wall_tortillas'])
+            plane(f'notice_{x0}', (x0 + w / 2 + 0.4, FRONT - 0.012, h - 0.9), (min(w - 1.0, 3.0), 0.9), mat=image_mat(f'noticem_{x0}', os.path.join(gen, f'{notice}.png'), rough=0.85))
+    for c in cutters:
+        mod = body.modifiers.new('cut', 'BOOLEAN'); mod.object = c; mod.operation = 'DIFFERENCE'; c.hide_render = True; c.hide_viewport = True
+    # a corrugated sheet awning on some lots
+    if role == 'restaurante' or (not role and random.random() < 0.3):
+        aw = box(f'awn_{x0}', (x0 + w / 2, FRONT - 0.8, 2.98), (w - 0.8, 1.6, 0.04), pbr(f'awnm_{x0}', 'rusty_corrugated_iron', scale=0.6))
+        aw.rotation_euler.x = math.radians(-9)
+    return body
+
+def street():
+    plane('ground', (60, 40, -0.02), (900, 900), rot=(0, 0, 0), mat=pbr('groundm', 'asphalt_02', scale=0.1, rough=1.0))
+    volc = bpy.data.materials.new('volcan'); volc.use_nodes = True
+    vb = volc.node_tree.nodes['Principled BSDF']; vb.inputs['Base Color'].default_value = (0.05, 0.07, 0.1, 1); vb.inputs['Roughness'].default_value = 1
+    for (vx, vy, rad, hgt) in ([] if '--volcanes' not in argv else [(140, 520, 260, 210), (330, 470, 240, 190), (-60, 560, 220, 170)]):  # far silhouettes like Agua, Fuego, Acatenango (off until they get haze)
+        bpy.ops.mesh.primitive_cone_add(vertices=96, radius1=rad, radius2=rad * 0.06, depth=hgt, location=(vx, vy, hgt / 2 - 5))
+        cn = bpy.context.object; cn.data.materials.append(volc)
+        disp = cn.modifiers.new('rough', 'DISPLACE'); tx = bpy.data.textures.new('vt', 'CLOUDS'); tx.noise_scale = 40; disp.texture = tx; disp.strength = 10
+    road = plane('road', (39, -3.5, 0), (110, 7.2), rot=(0, 0, 0), mat=pbr('asphalt', 'road_damaged', scale=0.25, rough=0.9, wet=0.9))
+    walk = pbr('walk', 'concrete_pavement', scale=0.5)
+    box('sidewalk_n', (39, 1.0, 0.09), (110, 2.0, 0.18), walk)
+    box('curb_n', (39, 0.02, 0.1), (110, 0.15, 0.2), pbr('curb', 'painted_concrete', tint=(0.9, 0.85, 0.2), tint_mix=0.6, scale=1.5))
+    box('sidewalk_s', (39, -8.0, 0.09), (110, 2.0, 0.18), walk)
+    for x0, w, h, d, t, c, role in LOTS:
+        building(x0, w, h, d, t, c, role)
+    # south side: a row of low buildings mostly behind the camera, for reflections and bounce
+    for i, x0 in enumerate(range(-8, 90, 9)):
+        hh = random.uniform(3.2, 5.0)
+        box(f'south_{i}', (x0 + 4.5, -13.5, hh / 2), (8.8, 9, hh), pbr(f'southm_{i}', random.choice(['peeling_painted_wall', 'damaged_plaster', 'clay_plaster']),
+            tint=random.choice([(0.8, 0.5, 0.5), (0.5, 0.7, 0.8), (0.9, 0.8, 0.5), (0.7, 0.8, 0.6)]), scale=0.45))
+    # electricity poles every ~16 m on the north sidewalk, cables sagging between them
+    tops = []
+    for i, x in enumerate(range(3, 86, 16)):
+        place('modular_electricity_poles', (x, 0.6, 0.18), rot_z=math.radians(90), collection='preset_01')
+        tops.append(Vector((x, 0.6, 8.6)))
+        # a sodium street lamp on each pole
+        bpy.ops.object.light_add(type='SPOT', location=(x, -0.6, 7.2))
+        L = bpy.context.object; L.name = f'lamp_{i}'; L.data.energy = 3200; L.data.color = WARM; L.data.spot_size = math.radians(115); L.data.spot_blend = 0.6
+        L.data.shadow_soft_size = 0.25; L.rotation_euler = (0, 0, 0); L['street_lamp'] = True
+        bulb = box(f'bulb_{i}', (x, -0.6, 7.25), (0.5, 0.25, 0.1), flat(f'bulbm_{i}', WARM, emission=60))
+        box(f'arm_{i}', (x, -0.05, 7.4), (0.08, 1.3, 0.06), flat('armm', (0.2, 0.2, 0.2), rough=0.6, metallic=0.6))
+    cable_mat = flat('cable', (0.01, 0.01, 0.01), rough=0.5)
+    for a, b in zip(tops, tops[1:]):
+        for k, (dy, dz) in enumerate([(-0.4, 0), (0, 0.15), (0.4, 0), (0.15, -0.8), (-0.2, -1.3)]):
+            curve(f'cab', a + Vector((0, dy, dz)), b + Vector((0, dy, dz)), sag=0.6 + k * 0.15, mat=cable_mat)
+    # a few drop cables to the facades
+    for x0, w, h, d, t, c, role in LOTS[::2]:
+        p = tops[min(int((x0 + w / 2) // 16), len(tops) - 1)]
+        curve('drop', p + Vector((0, 0.3, -1.3)), Vector((x0 + w / 2, FRONT - 0.05, h - 0.4)), sag=0.5, mat=cable_mat)
+    # life on the sidewalk
+    for x in (8.0, 8.5, 12.6):
+        for k in range(random.randint(2, 4)):
+            place(random.choice(['plastic_crate_01', 'plastic_crate_02']), (x + random.uniform(-.2, .2), FRONT - 0.5, 0.18 + k * 0.26), rot_z=random.uniform(-.2, .2))
+    place('small_lpg_tank', (14.2, FRONT - 0.4, 0.18)); place('small_lpg_tank', (14.7, FRONT - 0.35, 0.18))
+    for x in (33.5, 35.0, 38.8):
+        place('gallinera_chair', (x, FRONT - 1.2, 0.18), rot_z=random.uniform(2.6, 3.6))
+    for x in (64.6, 71.2, 44.0):
+        place('potted_plant_01', (x, FRONT - 0.4, 0.18), scale=0.9)
+    place('jacaranda_tree', (82, -9.5, 0.1), scale=0.42, only=['LOD0'])
+
+def curve(name, a, b, sag=0.5, mat=None):
+    c = bpy.data.curves.new(name, 'CURVE'); c.dimensions = '3D'; c.bevel_depth = 0.012; c.bevel_resolution = 1
+    s = c.splines.new('BEZIER'); s.bezier_points.add(1)
+    p0, p1 = s.bezier_points
+    p0.co = a; p1.co = b
+    mid = (a + b) / 2 - Vector((0, 0, sag))
+    p0.handle_right = a + (mid - a) * 0.6 + Vector((0, 0, -sag * 0.4)); p0.handle_left = a
+    p1.handle_left = b + (mid - b) * 0.6 + Vector((0, 0, -sag * 0.4)); p1.handle_right = b
+    o = bpy.data.objects.new(name, c); bpy.context.scene.collection.objects.link(o)
+    if mat: c.materials.append(mat)
+    return o
+
+def hexagon():
+    """DENGO's symbol in 3D, from docs/brand/Logo_simbolo_dengo.svg."""
+    before = set(bpy.context.scene.objects)
+    bpy.ops.import_curve.svg(filepath=os.path.join(REPO, 'docs', 'brand', 'Logo_simbolo_dengo.svg'))
+    parts = [o for o in bpy.context.scene.objects if o not in before and o.type == 'CURVE']
+    navy = flat('hex_navy', (0.07, 0.24, 0.33), rough=0.25, metallic=0.7)
+    orange = flat('hex_orange', (0.95, 0.5, 0.25), emission=4.0, rough=0.3)
+    for o in parts:
+        o.data.materials.clear(); o.data.materials.append(orange if 'orange' in o.name else navy)
+    # measure the imported symbol, centre it and scale it to 2.4 m tall
+    bpy.context.view_layer.update()
+    pts = [o.matrix_world @ Vector(c) for o in parts for c in o.bound_box]
+    mn = Vector((min(p.x for p in pts), min(p.y for p in pts), min(p.z for p in pts)))
+    mx = Vector((max(p.x for p in pts), max(p.y for p in pts), max(p.z for p in pts)))
+    centre, height = (mn + mx) / 2, (mx.y - mn.y)
+    k = 2.4 / height
+    for o in parts:
+        o.location -= centre
+        o.data.extrude = 0.12 / k; o.data.bevel_depth = 0.015 / k
+    bpy.ops.object.empty_add(location=(0, 0, 0)); root = bpy.context.object; root.name = 'DENGO'
+    for o in parts:
+        o.parent = root
+    root.scale = (k, k, k); root.rotation_euler = (math.radians(90), 0, 0)
+    bpy.ops.object.light_add(type='POINT', location=(0, -0.6, 0)); glow = bpy.context.object
+    glow.data.energy = 400; glow.data.color = (1.0, 0.55, 0.25); glow.data.shadow_soft_size = 1.0; glow.parent = root
+    return root
+
+def atmosphere():
+    w = bpy.data.worlds.new('world'); bpy.context.scene.world = w; w.use_nodes = True
+    nt = w.node_tree; n = nt.nodes
+    env = n.new('ShaderNodeTexEnvironment'); env.image = img(os.path.join(CACHE, 'hdri', 'moonless_golf.hdr'))
+    tint = n.new('ShaderNodeMix'); tint.data_type = 'RGBA'; tint.blend_type = 'MULTIPLY'; tint.inputs['Factor'].default_value = 1.0
+    link(nt, env.outputs['Color'], tint.inputs['A']); tint.inputs['B'].default_value = (0.35, 0.5, 1.0, 1)
+    bg = n['Background']; link(nt, tint.outputs['Result'], bg.inputs['Color']); bg.inputs['Strength'].default_value = 0.45
+    # cool moonlight from above for contrast against the warm lamps
+    bpy.ops.object.light_add(type='SUN', rotation=(math.radians(40), 0, math.radians(-30))); moon = bpy.context.object
+    moon.name = 'moon'; moon.data.energy = 0.08; moon.data.color = (0.55, 0.68, 1.0); moon.data.angle = math.radians(1)
+    # haze that catches the lamps' beams
+    vol = box('haze', (39, -3, 6), (140, 50, 14))
+    vm = bpy.data.materials.new('haze'); vm.use_nodes = True
+    vn = vm.node_tree.nodes; vn.remove(vn['Principled BSDF'])
+    pv = vn.new('ShaderNodeVolumePrincipled'); pv.inputs['Density'].default_value = 0.0035; pv.inputs['Anisotropy'].default_value = 0.45
+    pv.inputs['Color'].default_value = (0.55, 0.62, 0.75, 1)
+    link(vm.node_tree, pv.outputs['Volume'], vn['Material Output'].inputs['Volume'])
+    vol.data.materials.append(vm)
+    return env, bg, vol
+
+def set_state(lit_roles, dawn=0.0):
+    """lit_roles: places already solved (interiors, signs on). dawn: 0 night … 1 morning."""
+    for role, lights in interior_lights.items():
+        for L in lights: L.data.energy = 110 if role in lit_roles else 4
+    for role, m in interior_mats.items():
+        m.node_tree.nodes['Principled BSDF'].inputs['Emission Strength'].default_value = 0.55 if role in lit_roles else 0.03
+    for role, m in screen_mats.items():
+        m.node_tree.nodes['Principled BSDF'].inputs['Emission Strength'].default_value = 3.5 if role in lit_roles else 0.0
+    for role, S in sign_lights.items():
+        S.data.energy = 220 if role in lit_roles else 0
+    for o in bpy.data.objects:
+        if o.get('street_lamp'): o.data.energy = 3200 * (1 - dawn)
+    w = bpy.context.scene.world.node_tree
+    w.nodes['Background'].inputs['Strength'].default_value = 0.45 + dawn * 2.5
+    for role, notes in notes_by_role.items():  # solved places' notes are gone (swallowed by the hexagon)
+        for nobj in notes: nobj.hide_render = role in lit_roles
+
+def compositor(s):
+    """Bloom on the lamps and signs, and a touch of lens dispersion (Blender 5 node-group compositor)."""
+    t = bpy.data.node_groups.new('post', 'CompositorNodeTree')
+    t.interface.new_socket('Image', in_out='OUTPUT', socket_type='NodeSocketColor')
+    rl = t.nodes.new('CompositorNodeRLayers'); out = t.nodes.new('NodeGroupOutput')
+    g = t.nodes.new('CompositorNodeGlare')
+    g.inputs['Type'].default_value = 'Bloom'; g.inputs['Quality'].default_value = 'High'
+    g.inputs['Threshold'].default_value = 1.0; g.inputs['Strength'].default_value = 0.45; g.inputs['Size'].default_value = 0.6
+    ld = t.nodes.new('CompositorNodeLensdist')
+    for k, v in (('Distortion', -0.008), ('Dispersion', 0.01)):
+        if k in ld.inputs: ld.inputs[k].default_value = v
+    t.links.new(rl.outputs['Image'], g.inputs['Image']); t.links.new(g.outputs['Image'], ld.inputs['Image']); t.links.new(ld.outputs['Image'], out.inputs['Image'])
+    s.compositing_node_group = t
+    s.render.use_compositing = True
+
+def camera(loc, target, lens=32):
+    cam = bpy.data.objects.get('cam')
+    if not cam:
+        bpy.ops.object.camera_add(); cam = bpy.context.object; cam.name = 'cam'; bpy.context.scene.camera = cam
+    cam.location = loc; look_at(cam, target); cam.data.lens = lens; cam.data.sensor_width = 36
+    cam.data.dof.use_dof = True; cam.data.dof.aperture_fstop = 4.0
+    cam.data.dof.focus_distance = (Vector(target) - Vector(loc)).length
+    return cam
+
+# ───────────────────────── stills for the look approval
+STILLS = {
+    'noche': dict(cam=((-8, -6.2, 1.9), (30, 2.5, 4.2)), lit=[], hexa=((26, -3.0, 10.5), 0.0)),
+    'tienda': dict(cam=((4.5, -5.8, 1.6), (10.5, 2.0, 2.8)), lit=['tienda'], hexa=((16, -2.0, 7.5), 0.6)),
+    'recorrido': dict(cam=((14, -6.5, 2.4), (40, 2.0, 4.0)), lit=['tienda', 'oficina'], hexa=((36.5, -1.6, 7.6), 1.2)),
+    'amanecer': dict(cam=((50, -6.0, 2.2), (64, 2.0, 4.0)), lit=['tienda', 'oficina', 'restaurante', 'colegio', 'farmacia'], hexa=((70, -1.5, 9.0), 2.0), dawn=1.0),
+}
+
+def main():
+    s = reset()
+    w_res, h_res = map(int, arg('--res', '1920x1080').split('x'))
+    s.render.resolution_x, s.render.resolution_y = w_res, h_res
+    s.cycles.samples = int(arg('--samples', '128'))
+    street(); hexa = hexagon(); atmosphere()
+    try: compositor(s)
+    except Exception as e: print('COMPOSITOR', e)
+    os.makedirs(OUT, exist_ok=True)
+    if '--save' in argv:
+        set_state([]); bpy.ops.wm.save_as_mainfile(filepath=os.path.join(OUT, 'street.blend')); return
+    only = arg('--only')
+    for name, st in STILLS.items():
+        if only and name not in only.split(','): continue
+        set_state(st['lit'], st.get('dawn', 0.0))
+        cam = camera(*st['cam'])
+        hexa.location = st['hexa'][0]
+        d = cam.location - hexa.location  # turn the symbol to face the camera, plus the state's extra spin
+        hexa.rotation_euler = (math.radians(90), 0, math.atan2(d.x, -d.y) + st['hexa'][1] * 0.25)
+        hexa.scale = (hexa.scale.x,) * 3
+        if st.get('dawn'):
+            # morning sky instead of the night HDRI
+            w = s.world.node_tree; sky = w.nodes.get('sky') or w.nodes.new('ShaderNodeTexSky'); sky.name = 'sky'
+            sky.sun_elevation = math.radians(4); sky.sun_rotation = math.radians(70)
+            link(w, sky.outputs['Color'], w.nodes['Background'].inputs['Color']); w.nodes['Background'].inputs['Strength'].default_value = 0.12
+            bpy.data.objects['haze'].hide_render = True; s.view_settings.exposure = 0.0
+        s.render.filepath = os.path.join(OUT, 'stills', f'{name}.png')
+        bpy.ops.render.render(write_still=True)
+        print('STILL', s.render.filepath)
+
+main()

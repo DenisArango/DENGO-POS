@@ -15,6 +15,8 @@ JOBS = {
     'Logo_horizontal_fondo_oscuro_dengo': ((28, 28, 30), [('white', (250, 250, 250)), ('orange', (208, 122, 62))]),
     'Logo_horizontal_monocromatico_dengo': ((252, 252, 252), [('black', (0, 0, 0))]),
     'Logo_isotipo_icono_app_dengo': ((252, 252, 252), [('navy', (26, 74, 96)), ('cream', (242, 240, 222)), ('orange', (210, 124, 66))]),
+    # symbol alone: a crop of the white-background logo (see scripts/brand/README or docs/brand/README.md)
+    'Logo_simbolo_dengo': ((252, 252, 252), [('navy', (24, 72, 90)), ('orange', (216, 126, 76))]),
 }
 
 def classify(im, anchors):
@@ -56,7 +58,10 @@ def write_cov(cov, path):
 def hexc(c): return '#%02X%02X%02X' % tuple(int(round(v)) for v in c)
 
 for name, (bg, layers) in JOBS.items():
-    im = np.asarray(Image.open(os.path.join(SRC, name + '.jpg')).convert('RGB')).astype(float)
+    src = os.path.join(SRC, name + '.jpg')
+    if not os.path.exists(src):
+        continue
+    im = np.asarray(Image.open(src).convert('RGB')).astype(float)
     anchors = [bg] + [c for _, c in layers]
     lbl, dist = classify(im, anchors)
     lbl = mode_clean(lbl, len(anchors))

@@ -3,13 +3,13 @@ import { motion } from 'framer-motion'
 import { ArrowLeft, Palette, Sun, Moon, Monitor, Check, ShoppingCart } from 'lucide-react'
 import { toast } from 'sonner'
 import { useNavigate } from 'react-router-dom'
-import { DEFAULT_PRIMARY, applyPrimaryColor, getSavedPrimaryColor, savePrimaryColor } from '../../lib/theme'
+import { DEFAULT_PRIMARY, applyPrimaryColor, getSavedPrimaryColor, getSavedTheme, savePrimaryColor, saveTheme, type ThemeMode } from '../../lib/theme'
 import PageIcon from '../../components/common/PageIcon'
 
-const themeOptions = [
-  { id: 'light', name: 'Claro', icon: Sun, ready: true },
-  { id: 'dark', name: 'Oscuro', icon: Moon, ready: false },
-  { id: 'auto', name: 'Automático', icon: Monitor, ready: false },
+const themeOptions: { id: ThemeMode; name: string; icon: typeof Sun }[] = [
+  { id: 'light', name: 'Claro', icon: Sun },
+  { id: 'dark', name: 'Oscuro', icon: Moon },
+  { id: 'auto', name: 'Automático', icon: Monitor },
 ]
 
 // Each is the 600 of its scale (buttons, active states) and keeps white text
@@ -30,6 +30,13 @@ export default function Appearance() {
   const [saved, setSaved] = useState(getSavedPrimaryColor)
   const [primaryColor, setPrimaryColor] = useState(saved)
   const hasChanges = !same(primaryColor, saved)
+  const [theme, setTheme] = useState(getSavedTheme)
+
+  // the theme applies and is kept at once: there's nothing to compare it with
+  const chooseTheme = (mode: ThemeMode) => {
+    setTheme(mode)
+    saveTheme(mode)
+  }
 
   // The page previews the colour live; leaving without saving puts the saved
   // one back.
@@ -82,7 +89,7 @@ export default function Appearance() {
                   onClick={() => handleColorChange(color.value)}
                   aria-pressed={selected}
                   className={`flex items-center gap-3 rounded-lg border p-3 text-left transition-colors ${
-                    selected ? 'border-gray-900 ring-1 ring-gray-900' : 'border-gray-200 hover:border-gray-300'
+                    selected ? 'border-primary-600 ring-1 ring-primary-600' : 'border-gray-200 hover:border-gray-300'
                   }`}
                 >
                   <span className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full" style={{ backgroundColor: color.value }}>
@@ -98,25 +105,27 @@ export default function Appearance() {
 
         <motion.section initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.05 }} className="card">
           <h2 className="text-base font-semibold text-gray-900">Tema</h2>
-          <p className="mt-1 text-sm text-gray-600">El modo oscuro está en preparación.</p>
+          <p className="mt-1 text-sm text-gray-600">Automático sigue el modo claro u oscuro del equipo. Se aplica al instante y se guarda en este dispositivo.</p>
 
           <div className="mt-5 grid grid-cols-3 gap-3">
-            {themeOptions.map(option => (
-              <button
-                key={option.id}
-                disabled={!option.ready}
-                aria-pressed={option.id === 'light'}
-                className={`flex flex-col items-center gap-2 rounded-lg border p-4 transition-colors ${
-                  option.id === 'light'
-                    ? 'border-primary-600 bg-primary-50 ring-1 ring-primary-600'
-                    : 'border-gray-200 cursor-not-allowed'
-                }`}
-              >
-                <option.icon size={22} className={option.id === 'light' ? 'text-primary-600' : 'text-gray-400'} />
-                <span className={`text-sm font-medium ${option.id === 'light' ? 'text-primary-800' : 'text-gray-500'}`}>{option.name}</span>
-                {!option.ready && <span className="text-[11px] text-gray-500">Próximamente</span>}
-              </button>
-            ))}
+            {themeOptions.map(option => {
+              const selected = theme === option.id
+              return (
+                <button
+                  key={option.id}
+                  onClick={() => chooseTheme(option.id)}
+                  aria-pressed={selected}
+                  className={`flex flex-col items-center gap-2 rounded-lg border p-4 transition-colors ${
+                    selected
+                      ? 'border-primary-600 bg-primary-50 ring-1 ring-primary-600'
+                      : 'border-gray-200 hover:border-gray-300 hover:bg-gray-50'
+                  }`}
+                >
+                  <option.icon size={22} className={selected ? 'text-primary-600' : 'text-gray-500'} />
+                  <span className={`text-sm font-medium ${selected ? 'text-primary-800' : 'text-gray-700'}`}>{option.name}</span>
+                </button>
+              )
+            })}
           </div>
         </motion.section>
       </div>

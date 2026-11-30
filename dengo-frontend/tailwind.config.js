@@ -1,12 +1,10 @@
 /** @type {import('tailwindcss').Config} */
+import plugin from 'tailwindcss/plugin'
+import { themeColors, themeVariables } from './tailwind.theme.js'
 
-// Brand blue (Tailwind blue, the POS's original colour). `primary` reads CSS
-// variables (index.css) so Configuración → Apariencia can swap it at runtime —
-// see lib/theme.ts. These keys only define which shades exist.
-const SHADES = ['50', '100', '200', '300', '400', '500', '600', '700', '800', '900', '950']
 
 // Soft shadows with a y-offset (a little lift, not a halo).
-const shade = (a) => `rgb(15 23 42 / ${a})`
+const shade = (a) => `rgb(var(--sombra) / ${a})`
 
 export default {
   content: [
@@ -18,6 +16,8 @@ export default {
     { pattern: /^(bg|text)-(blue|purple|green|orange|cyan|amber|lime|teal|yellow|pink|indigo|gray|sky|violet|emerald)-(500|600)$/ },
   ],
   theme: {
+    // every colour reads a CSS variable so html[data-theme='dark'] can swap it (tailwind.theme.js)
+    ...themeColors,
     extend: {
       fontFamily: {
         sans: ['Inter Variable', 'Inter', 'system-ui', '-apple-system', 'Segoe UI', 'sans-serif'],
@@ -29,23 +29,6 @@ export default {
         lg: `0 14px 28px -8px ${shade(0.14)}, 0 4px 8px -4px ${shade(0.06)}`,
         xl: `0 22px 44px -12px ${shade(0.20)}, 0 8px 16px -8px ${shade(0.08)}`,
         '2xl': `0 28px 56px -16px ${shade(0.30)}`,
-      },
-      colors: {
-        primary: Object.fromEntries(SHADES.map(k => [k, `rgb(var(--primary-${k}) / <alpha-value>)`])),
-        // Second brand colour (logo gradient, accents). Was red, which read as
-        // "error" everywhere it appeared; violet sits next to the blue instead.
-        secondary: {
-          50: '#f5f3ff',
-          100: '#ede9fe',
-          200: '#ddd6fe',
-          300: '#c4b5fd',
-          400: '#a78bfa',
-          500: '#8b5cf6',
-          600: '#7c3aed',
-          700: '#6d28d9',
-          800: '#5b21b6',
-          900: '#4c1d95',
-        }
       },
       animation: {
         'slide-up': 'slideUp 0.3s ease-out',
@@ -99,5 +82,5 @@ export default {
       },
     },
   },
-  plugins: [],
+  plugins: [plugin(({ addBase }) => addBase(themeVariables()))],
 }

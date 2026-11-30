@@ -96,7 +96,7 @@ function Finder({ onClose }: { onClose: () => void }) {
 
   return (
     <motion.div
-      className="fixed inset-0 z-[60] flex items-start justify-center bg-gray-900/30 px-4 pt-[12vh]"
+      className="fixed inset-0 z-[60] flex items-start justify-center bg-gray-950/30 px-4 pt-[12vh]"
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}

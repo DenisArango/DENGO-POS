@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
 import { BrowserRouter } from 'react-router-dom'
 import { Toaster, toast } from 'sonner'
+import { useResolvedTheme } from './lib/theme'
 import Router from './router'
 import ErrorBoundary from './components/ErrorBoundary'
 import { StoreProvider } from './contexts/StoreContext'
@@ -70,6 +71,7 @@ function App() {
   useLicense()
   const suspended = useLicenseStore(s => s.suspended)
   const suspendedMessage = useLicenseStore(s => s.suspendedMessage)
+  const theme = useResolvedTheme()
   if (suspended) return <SuspendedScreen message={suspendedMessage} />
   return (
     <ErrorBoundary>
@@ -78,6 +80,7 @@ function App() {
           <Router />
           <ConnectionLogModal />
           <Toaster
+            theme={theme}
             position="top-right"
             richColors
             closeButton

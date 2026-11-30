@@ -6,6 +6,7 @@
 @import '@fontsource/barlow-semi-condensed/800.css';
 @import '@fontsource/hanken-grotesk/400.css';
 @import '@fontsource/hanken-grotesk/600.css';
+@import '@fontsource-variable/anybody/wdth.css';
 
 :root {
   --noche: #0e2a38;
@@ -37,13 +38,21 @@
   --esmalte-borde: #f7f6f0;
   --grafito: #2b2f33;
 
+  /* «La calle que se enciende» (portada 30-nov): the page goes from night to noon as you scroll */
+  --f-titulo: 'Anybody Variable', 'Arial Narrow', sans-serif;
+  --luz: #ffc46e;
+  --naranja: #d87f53;
+  --naranja-claro: #e9a24b;
+  --azul-marca: #18485f;
+  --crema: #f4f1e0;
+
   --gutter: clamp(1rem, 4vw, 3rem);
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
   color-scheme: dark;
 }
 
 *, *::before, *::after { box-sizing: border-box; }
-html { -webkit-text-size-adjust: 100%; scroll-padding-top: 5rem; }
+html { -webkit-text-size-adjust: 100%; scroll-padding-top: 5rem; overflow-x: clip; }
 body {
   margin: 0;
   background: var(--noche-hondo);

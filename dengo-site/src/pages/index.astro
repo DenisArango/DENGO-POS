@@ -3,7 +3,7 @@ import Base from '../layouts/Base.astro'
 import Icon from '../components/Icon.astro'
 import Cielo from '../components/Cielo.astro'
 import { SITE, SOLUCIONES } from '../content/site'
-import { LOCALES, CAPTURA_SOLUCION, NEGOCIOS } from '../content/portada'
+import { LOCALES, CAPTURA_SOLUCION, NEGOCIOS, PAGINAS } from '../content/portada'
 import { whatsappUrl } from '../lib/whatsapp'
 
 // «La calle que se enciende», second build (30-nov-2026): the street is a selector, not a film.
@@ -90,7 +90,7 @@ const anchoTotal = LOCALES.reduce((a, l) => a + l.ancho, 0)
               {s.funciones.length > 0 && <ul class="chips">{s.funciones.map((f) => <li>{f}</li>)}</ul>}
               <div class="acciones">
                 <a class="boton boton--chico" href="#cotizar" data-cotizar-sol={s.slug}>{s.estado === 'disponible' ? `Cotizar ${s.nombre.charAt(0).toLowerCase()}${s.nombre.slice(1)}` : 'Quiero ser de los primeros'}</a>
-                {s.slug === 'punto-de-venta' && <a class="enlace" href="/soluciones/punto-de-venta">Ver la página completa</a>}
+                {PAGINAS[s.slug] && <a class="enlace" href={PAGINAS[s.slug]}>Ver la página completa</a>}
               </div>
             </div>
             {CAPTURA_SOLUCION[s.slug] && (

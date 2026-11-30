@@ -30,6 +30,13 @@ const FACHADA: Record<Lugar, { rotulo: string; etiqueta: string; ancho: number }
   farmacia: { rotulo: 'FARMACIA', etiqueta: 'Farmacia', ancho: 0.98 },
 }
 
+// solutions that have their own page today
+export const PAGINAS: Record<string, string> = {
+  'punto-de-venta': '/soluciones/punto-de-venta',
+  'facturacion-fel': '/soluciones/facturacion-fel',
+  restaurantes: '/soluciones/restaurantes',
+}
+
 export const LOCALES: Local[] = PARADAS.map((p) => {
   const soluciones = p.enlaces.map((slug) => {
     const s = SOLUCIONES.find((x) => x.slug === slug)!
@@ -43,8 +50,8 @@ export const LOCALES: Local[] = PARADAS.map((p) => {
     frase: p.frase,
     soluciones,
     captura: CAPTURA[p.lugar] ?? null,
-    // only Punto de venta has its own page today; the rest open their row in the list
-    verMas: p.lugar === 'tienda' ? '/soluciones/punto-de-venta' : `#sol-${soluciones[0].slug}`,
+    // a solution with its own page links there; the rest open their row in the list
+    verMas: PAGINAS[soluciones[0].slug] ?? `#sol-${soluciones[0].slug}`,
   }
 })
 
@@ -54,6 +61,7 @@ export const CAPTURA_SOLUCION: Record<string, string> = {
   'facturacion-fel': '/capturas/fel',
   'paginas-web': '/capturas/web',
   'a-la-medida': '/capturas/ia',
+  restaurantes: '/capturas/mise/cocina',
 }
 
 // what the quote composer suggests for each kind of business

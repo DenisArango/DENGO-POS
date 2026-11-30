@@ -20,7 +20,8 @@ describe('contenido del sitio', () => {
     const r = SOLUCIONES.find(s => s.slug === 'restaurantes')!
     const c = SOLUCIONES.find(s => s.slug === 'colegios')!
     expect(r.estado).toBe('en-desarrollo')
-    expect(r.funciones).toEqual([])
+    // confirmed from Mise (milestones H1–H3 done, seen working on 2026-11-30)
+    expect(r.funciones).toEqual(['Mesas por zonas', 'Pedidos desde el celular del mesero', 'Cocina en pantalla con tiempos', 'Comanda impresa', 'Cuentas divididas y propina', 'Corte de caja', 'Costo de cada platillo'])
     expect(c.estado).toBe('en-desarrollo')
     expect(c.funciones).toEqual(['Notas', 'Tareas', 'Clases', 'Chatbot de WhatsApp para papás'])
   })

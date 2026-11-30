@@ -67,9 +67,9 @@ export const SOLUCIONES: Solucion[] = [
   },
   {
     slug: 'restaurantes', nombre: 'Restaurantes', estado: 'en-desarrollo', lugar: 'restaurante',
-    problemas: ['Pierdo pedidos por WhatsApp'],
-    resumen: 'Estamos construyendo un sistema para restaurantes. ¿Quieres ser de los primeros?',
-    funciones: [],
+    problemas: ['Las comandas se pierden entre la sala y la cocina', 'Las cuentas de las mesas no me cuadran'],
+    resumen: 'Mise, nuestro sistema para restaurantes: el mesero pide desde su celular, la cocina lo ve en pantalla y la caja cobra sin calculadora. ¿Quieres ser de los primeros?',
+    funciones: ['Mesas por zonas', 'Pedidos desde el celular del mesero', 'Cocina en pantalla con tiempos', 'Comanda impresa', 'Cuentas divididas y propina', 'Corte de caja', 'Costo de cada platillo'],
   },
   {
     slug: 'colegios', nombre: 'Gestión de colegios', estado: 'en-desarrollo', lugar: 'colegio',
@@ -102,9 +102,9 @@ export const PARADAS: Parada[] = [
   },
   {
     lugar: 'restaurante', nombre: 'El restaurante',
-    problemas: ['Pierdo pedidos por WhatsApp', 'Nadie se entera de mis promociones'],
+    problemas: ['Las comandas se pierden entre la sala y la cocina', 'Nadie se entera de mis promociones'],
     enciende: 'los pedidos en orden y su página de promociones',
-    frase: 'Ningún pedido se queda en un chat.',
+    frase: 'Ninguna comanda se pierde entre la sala y la cocina.',
     enlaces: ['restaurantes', 'paginas-web'],
   },
   {

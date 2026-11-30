@@ -1,0 +1,212 @@
+---
+import Base from '../../layouts/Base.astro'
+import Icon from '../../components/Icon.astro'
+import { SITE, SOLUCIONES } from '../../content/site'
+import { whatsappUrl } from '../../lib/whatsapp'
+
+// «La comanda que no se pierde»: Mise, the restaurant system. Its own palette (Botanical Graphite, the colours
+// of the app itself) with DENGO's orange for the actions. Every screen is the real app with demo users.
+const sol = SOLUCIONES.find((s) => s.slug === 'restaurantes')!
+const wa = whatsappUrl('Hola DENGO, tengo un restaurante y quiero saber de Mise.')
+const cotizar = '/?negocio=restaurante#cotizar'
+// what the app already does in testing (milestones H1–H3) and what is still being built (H4)
+const YA = [
+  'Mesas por zonas, con su estado a la vista',
+  'Unir y trasladar mesas',
+  'Pedidos desde el celular del mesero, con opciones y notas',
+  'Cocina en pantalla, con tiempos y sonido',
+  'Comanda impresa',
+  'Cuentas divididas, propina y pagos mixtos',
+  'Turnos y corte de caja',
+  'Recetas y costo de cada platillo',
+]
+const VIENE = ['Seguir trabajando sin internet', 'Reportes y tablero del día', 'Preguntarle a la IA cómo van tus ventas']
+---
+<Base title="Restaurantes" description={sol.resumen}>
+  <div class="mise">
+    <!-- ── the order is taken -->
+    <section class="portada" data-claro aria-labelledby="res-titulo">
+      <div class="portada-texto">
+        <p class="volver"><a href="/#soluciones">Soluciones</a> / Restaurantes</p>
+        <p class="marca"><b>Mise</b><span class="estado">En desarrollo · ya funciona en pruebas</span></p>
+        <h1 id="res-titulo">La comanda que no se pierde.</h1>
+        <p class="bajada">Mise es nuestro sistema para restaurantes. El mesero toma el pedido en su celular, la cocina lo ve en pantalla al instante y la caja cobra sin calculadora.</p>
+        <ul class="notas" aria-label="Lo que nos dicen los dueños">
+          {sol.problemas.map((p) => <li>{p}</li>)}
+        </ul>
+        <div class="acciones">
+          <a class="boton" href={cotizar}>Quiero ser de los primeros</a>
+          <a class="boton boton--wa" href={wa} rel="noopener" target="_blank"><Icon name="whatsapp" />{SITE.contacto.whatsappLabel}</a>
+        </div>
+      </div>
+      <div class="dispositivos" aria-hidden="true">
+        <div class="telefono"><img src="/capturas/mise/mesas.webp" alt="" width="520" height="853" /></div>
+        <img class="kds" src="/capturas/mise/cocina.webp" alt="" width="620" height="573" />
+      </div>
+    </section>
+
+    <!-- ── from the phone to the kitchen -->
+    <section class="recorrido" data-claro aria-labelledby="rec-titulo">
+      <header class="encabezado">
+        <h2 id="rec-titulo">Del celular a la cocina, sin papelitos</h2>
+        <p>Un pedido real de prueba: mesa T2, en la terraza.</p>
+      </header>
+      <ol class="pasos">
+        <li>
+          <figure><img src="/capturas/mise/pedido.webp" alt="El mesero elige una horchata grande y escribe la nota «Sin hielo» en su celular" width="520" height="1125" loading="lazy" decoding="async" /></figure>
+          <h3>El mesero pide</h3>
+          <p>Elige el platillo, el tamaño y deja la nota para cocina. Nada que descifrar después.</p>
+        </li>
+        <li>
+          <figure><img src="/capturas/mise/revisar.webp" alt="Resumen del pedido de la mesa T2 con su total, antes de enviarlo a cocina" width="520" height="1125" loading="lazy" decoding="async" /></figure>
+          <h3>Revisa y envía</h3>
+          <p>Ve el pedido completo con su total y lo manda a cocina con un toque.</p>
+        </li>
+        <li>
+          <figure class="pantalla-cocina"><img src="/capturas/mise/cocina.webp" alt="Pantalla de cocina con el pedido de la mesa T2: tostadas, chiles rellenos y una horchata grande sin hielo, a tiempo" width="620" height="573" loading="lazy" decoding="async" /></figure>
+          <h3>La cocina lo ve</h3>
+          <p>Llega en orden, con la nota y un reloj que avisa si se está atrasando. Cuando está listo, el mesero recibe el aviso.</p>
+        </li>
+      </ol>
+    </section>
+
+    <!-- ── and the till adds up -->
+    <section class="caja" data-claro aria-labelledby="caja-titulo">
+      <figure><img src="/capturas/mise/caja.webp" alt="Pantalla de caja con el turno abierto, el fondo inicial, los cobros en efectivo y las mesas por cobrar" width="760" height="696" loading="lazy" decoding="async" /></figure>
+      <div>
+        <h2 id="caja-titulo">Y la caja cuadra</h2>
+        <p>Cada mesa llega a la caja con su cuenta ya sumada. Se divide entre los que comieron, se cobra en efectivo, tarjeta o transferencia, y al final del turno el corte te dice cuánto efectivo debe haber.</p>
+      </div>
+    </section>
+
+    <!-- ── honest status -->
+    <section class="estado-sec" data-claro aria-labelledby="estado-titulo">
+      <h2 id="estado-titulo">En qué va Mise</h2>
+      <div class="columnas">
+        <div class="col col--ya">
+          <h3>Ya funciona en pruebas</h3>
+          <ul>{YA.map((x) => <li>{x}</li>)}</ul>
+        </div>
+        <div class="col col--viene">
+          <h3>En camino</h3>
+          <ul>{VIENE.map((x) => <li>{x}</li>)}</ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- ── close -->
+    <section class="cierre" data-claro aria-labelledby="cierre-titulo">
+      <h2 id="cierre-titulo">¿Tienes un restaurante? Estrénalo con nosotros</h2>
+      <p>Buscamos los primeros restaurantes para poner Mise en marcha. Cuéntanos cuántas mesas tienes y cómo trabajan hoy la sala y la cocina.</p>
+      <div class="acciones">
+        <a class="boton" href={cotizar}>Quiero ser de los primeros</a>
+        <a class="boton boton--wa" href={wa} rel="noopener" target="_blank"><Icon name="whatsapp" />{SITE.contacto.whatsappLabel}</a>
+      </div>
+    </section>
+  </div>
+</Base>
+
+<style>
+  /* Botanical Graphite: the colours of Mise itself */
+  .mise {
+    --verde: #243a35; --salvia: #526d61; --musgo: #a5a58d; --lino: #e9e5d8; --hueso: #f8f7f2; --ok: #38845b;
+    color: var(--verde); background: var(--hueso);
+  }
+  :global(body) { background: #f8f7f2; }
+
+  /* ── hero */
+  .portada {
+    min-height: 92svh; display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr); align-items: center; gap: 2.5rem 4rem;
+    padding: 7rem var(--gutter) 4rem; max-width: 82rem; margin-inline: auto;
+  }
+  .volver { font-size: 0.95rem; color: var(--salvia); margin-bottom: 1.2rem; }
+  .volver a { color: var(--verde); text-underline-offset: 0.2em; }
+  .marca { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem 0.9rem; margin-bottom: 1rem; }
+  .marca b { font: 800 1.6rem/1 var(--f-titulo); font-variation-settings: 'wdth' 100; letter-spacing: 0.01em; }
+  .estado { font-size: 0.85rem; font-weight: 600; padding: 0.35rem 0.75rem; border-radius: 999px; background: var(--lino); color: var(--verde); }
+  .portada h1 {
+    font-size: clamp(2.8rem, 6.4vw, 6rem); line-height: 0.92; max-width: 11ch; color: var(--verde); font-variation-settings: 'wdth' 64;
+    animation: titulo 1.6s cubic-bezier(.16, 1, .3, 1) both;
+  }
+  @keyframes titulo { from { font-variation-settings: 'wdth' 118; opacity: 0; letter-spacing: -0.04em; } }
+  .bajada { margin-top: 1.2rem; font-size: clamp(1.08rem, 1.4vw, 1.22rem); line-height: 1.55; max-width: 34rem; color: var(--salvia); }
+  .notas { list-style: none; margin: 1.4rem 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 0.6rem; }
+  .notas li { /* a kitchen order slip */
+    font: 600 clamp(1.15rem, 1.5vw, 1.35rem)/1.15 var(--f-mano); color: #2a2622; padding: 0.55rem 0.85rem 0.6rem;
+    background: #fffef8; border-top: 3px solid var(--salvia); box-shadow: 0 14px 24px -16px rgba(36, 58, 53, 0.7); transform: rotate(-1.4deg);
+  }
+  .notas li:nth-child(2) { transform: rotate(1.2deg); }
+  .portada .acciones { margin-top: 1.8rem; }
+
+  /* the waiter's phone, with the kitchen screen leaning on it */
+  .dispositivos { position: relative; display: grid; justify-items: center; padding: 1rem 0 3rem; }
+  .telefono {
+    width: min(70%, 17rem); padding: 0.6rem; border-radius: 2.4rem; background: var(--verde);
+    box-shadow: 0 50px 90px -40px rgba(36, 58, 53, 0.8), inset 0 0 0 2px #3b554e; rotate: -4deg;
+  }
+  .telefono img { width: 100%; height: auto; border-radius: 1.9rem; display: block; }
+  .kds {
+    position: absolute; right: 0; bottom: 0; width: min(58%, 17rem); height: auto; border-radius: 14px; rotate: 5deg;
+    box-shadow: 0 40px 70px -30px rgba(36, 58, 53, 0.75);
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .telefono { animation: entra 1s 0.2s cubic-bezier(.16, 1, .3, 1) both; }
+    .kds { animation: llega 0.9s 0.9s cubic-bezier(.34, 1.4, .64, 1) both; }
+    @keyframes entra { from { opacity: 0; translate: 0 40px; } }
+    @keyframes llega { from { opacity: 0; translate: 60px 20px; rotate: 14deg; } }
+  }
+
+  /* ── the route */
+  .recorrido, .caja, .estado-sec, .cierre { padding: clamp(5rem, 12vh, 8rem) var(--gutter); }
+  .recorrido > *, .estado-sec > * { max-width: 82rem; margin-inline: auto; }
+  .recorrido { background: var(--verde); color: var(--hueso); }
+  .encabezado { display: grid; gap: 0.9rem; margin-bottom: clamp(2.5rem, 6vw, 4rem); }
+  .encabezado h2, .caja h2, .estado-sec h2, .cierre h2 { font-size: clamp(2.6rem, 6.2vw, 5.2rem); line-height: 0.95; }
+  .recorrido .encabezado p { font-size: 1.15rem; color: #c9d6cf; }
+  .pasos { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(1.5rem, 3vw, 2.5rem); counter-reset: paso; }
+  .pasos li { display: grid; gap: 0.8rem; align-content: start; counter-increment: paso; }
+  .pasos figure { margin: 0 0 0.6rem; height: clamp(22rem, 46vw, 32rem); display: grid; place-items: end center; overflow: hidden; border-radius: 22px; background: var(--salvia); padding: 1.4rem 1.4rem 0; }
+  .pasos figure img { width: min(100%, 15rem); height: auto; border-radius: 1.4rem 1.4rem 0 0; box-shadow: 0 -10px 40px -16px rgba(0, 0, 0, 0.5); }
+  .pantalla-cocina { place-items: center !important; padding: 1.4rem !important; }
+  .pantalla-cocina img { width: 100% !important; border-radius: 14px !important; }
+  .pasos h3 { font-size: clamp(1.5rem, 2.2vw, 2rem); font-variation-settings: 'wdth' 82; }
+  .pasos h3::before { content: counter(paso); display: inline-grid; place-items: center; width: 2.1rem; height: 2.1rem; margin-right: 0.6rem; border-radius: 50%; background: var(--hueso); color: var(--verde); font-size: 1.05rem; vertical-align: 0.2em; }
+  .pasos p { color: #c9d6cf; line-height: 1.55; }
+
+  /* ── the till */
+  .caja { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 0.9fr); gap: clamp(2rem, 5vw, 5rem); align-items: center; max-width: 82rem; margin-inline: auto; }
+  .caja figure { margin: 0; }
+  .caja img { width: 100%; height: auto; border-radius: 18px; border: 1px solid rgba(36, 58, 53, 0.12); box-shadow: 0 40px 70px -40px rgba(36, 58, 53, 0.7); rotate: -1deg; }
+  .caja p { margin-top: 1.2rem; font-size: 1.15rem; line-height: 1.6; color: var(--salvia); max-width: 34rem; }
+
+  /* ── status */
+  .estado-sec { background: var(--lino); }
+  .columnas { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 1rem; margin-top: clamp(2rem, 5vw, 3rem); }
+  .col { padding: 1.6rem 1.8rem; border-radius: 22px; }
+  .col h3 { font-size: 1.5rem; font-variation-settings: 'wdth' 86; margin-bottom: 1rem; }
+  .col ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.6rem; }
+  .col li { position: relative; padding-left: 1.9rem; line-height: 1.45; }
+  .col--ya { background: var(--hueso); }
+  .col--ya li::before { content: '✓'; position: absolute; left: 0; top: -0.05em; width: 1.35rem; height: 1.35rem; display: grid; place-items: center; border-radius: 50%; background: var(--ok); color: #fff; font-size: 0.8rem; font-weight: 800; }
+  .col--viene { background: transparent; border: 2px dashed var(--musgo); }
+  .col--viene li::before { content: ''; position: absolute; left: 0.25rem; top: 0.35em; width: 0.8rem; height: 0.8rem; border-radius: 50%; border: 2px solid var(--salvia); }
+
+  /* ── close */
+  .cierre { display: grid; gap: 1.3rem; justify-items: start; padding-inline: max(var(--gutter), calc((100% - 82rem) / 2)); background: var(--hueso); }
+  .cierre h2 { max-width: 16ch; }
+  .cierre p { font-size: 1.2rem; max-width: 38rem; color: var(--salvia); }
+
+  @supports ((animation-timeline: view()) and (animation-range: 0% 100%)) {
+    @media (prefers-reduced-motion: no-preference) {
+      .encabezado h2, .caja h2, .estado-sec h2, .cierre h2 { animation: respira linear both; animation-timeline: view(); animation-range: entry 0% cover 40%; }
+      @keyframes respira { from { font-variation-settings: 'wdth' 125; opacity: 0; translate: 0 0.4em; } to { font-variation-settings: 'wdth' 72; opacity: 1; translate: 0 0; } }
+    }
+  }
+
+  @media (max-width: 900px) {
+    .portada, .caja, .columnas { grid-template-columns: 1fr; }
+    .portada { min-height: auto; padding-top: 6rem; }
+    .pasos { grid-template-columns: 1fr; }
+    .pasos figure { height: 26rem; }
+  }
+</style>

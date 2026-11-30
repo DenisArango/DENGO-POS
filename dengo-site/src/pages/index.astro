@@ -11,10 +11,9 @@ const anchoTotal = LOCALES.reduce((a, l) => a + l.ancho, 0)
 ---
 <Base description="DENGO es un estudio guatemalteco de software: punto de venta, facturación FEL, páginas web, portales de pedidos y sistemas a la medida con IA.">
   <div class="cielo" aria-hidden="true"><span class="sol"></span></div>
-  <p class="reloj" aria-hidden="true"><b data-reloj-hora>7:40 p. m.</b><span data-reloj-texto>La calle</span></p>
 
   <!-- ── 7:40 p. m. — the street at night -->
-  <section class="portada" data-hora="noche" data-reloj="7:40 p. m.|La calle" aria-labelledby="portada-titulo">
+  <section class="portada" data-hora="noche" aria-labelledby="portada-titulo">
     <canvas class="luz" aria-hidden="true"></canvas>
     <div class="rotulos" aria-hidden="true">{LOCALES.map((l) => <span class="rotulo-luz">{l.rotulo}</span>)}</div>
 
@@ -70,7 +69,7 @@ const anchoTotal = LOCALES.reduce((a, l) => a + l.ancho, 0)
   </section>
 
   <!-- ── 9:30 p. m. — what we already solve -->
-  <section class="seccion soluciones" id="soluciones" data-hora="madrugada" data-reloj="9:30 p. m.|Lo que resolvemos" aria-labelledby="sol-titulo">
+  <section class="seccion soluciones" id="soluciones" data-hora="madrugada" aria-labelledby="sol-titulo">
     <header class="encabezado">
       <h2 id="sol-titulo">Lo que ya resolvemos</h2>
       <p>Cada fila empieza con lo que nos cuentan los dueños. Si tu problema no está aquí, lo construimos.</p>
@@ -104,7 +103,7 @@ const anchoTotal = LOCALES.reduce((a, l) => a + l.ancho, 0)
   </section>
 
   <!-- ── 5:45 a. m. — how we work -->
-  <section class="seccion como" id="como" data-hora="amanecer" data-reloj="5:45 a. m.|Cómo trabajamos" aria-labelledby="como-titulo">
+  <section class="seccion como" id="como" data-hora="amanecer" aria-labelledby="como-titulo">
     <h2 id="como-titulo">Así trabajamos</h2>
     <ol class="pasos">
       <li>
@@ -126,7 +125,7 @@ const anchoTotal = LOCALES.reduce((a, l) => a + l.ancho, 0)
   </section>
 
   <!-- ── 8:00 a. m. — who we are -->
-  <section class="seccion nosotros" id="nosotros" data-hora="manana" data-claro data-reloj="8:00 a. m.|Nosotros" aria-labelledby="nos-titulo">
+  <section class="seccion nosotros" id="nosotros" data-hora="manana" data-claro aria-labelledby="nos-titulo">
     <h2 id="nos-titulo" class="sr-only">Nosotros</h2>
     <p class="promesa">No te vendemos un programa: construimos el tuyo y lo hacemos funcionar en tu mostrador.</p>
     <div class="nos-grid">
@@ -139,7 +138,7 @@ const anchoTotal = LOCALES.reduce((a, l) => a + l.ancho, 0)
   </section>
 
   <!-- ── 12:00 p. m. — quote -->
-  <section class="seccion cotizar" id="cotizar" data-hora="mediodia" data-claro data-reloj="12:00 p. m.|Cotizar" aria-labelledby="cot-titulo">
+  <section class="seccion cotizar" id="cotizar" data-hora="mediodia" data-claro aria-labelledby="cot-titulo">
     <header class="encabezado">
       <h2 id="cot-titulo">Cuéntanos qué te pasa</h2>
       <p>Arma tu mensaje aquí y mándalo por WhatsApp. Te respondemos con una propuesta para tu negocio, sin compromiso.</p>
@@ -256,25 +255,15 @@ const anchoTotal = LOCALES.reduce((a, l) => a + l.ancho, 0)
     b.addEventListener('blur', () => calle.hover(-1))
   })
 
-  // ── the hour: each section is a time of day; the sky and the clock follow the section in the middle of the screen
-  const horaEl = document.querySelector<HTMLElement>('[data-reloj-hora]')!
-  const textoEl = document.querySelector<HTMLElement>('[data-reloj-texto]')!
+  // ── the hour: each section is a time of day; the sky follows the section in the middle of the screen
   let horaActual = 'noche'
   const io = new IntersectionObserver((es) => {
     for (const e of es) {
       if (!e.isIntersecting) continue
-      const s = e.target as HTMLElement
-      if (s.dataset.hora === horaActual) continue
-      horaActual = s.dataset.hora!
-      root.dataset.hora = horaActual
-      const [h, t] = (s.dataset.reloj ?? '').split('|')
-      const reloj = horaEl.parentElement!
-      if (reduced) { horaEl.textContent = h; textoEl.textContent = t; continue }
-      reloj.animate([{ transform: 'translateY(0)', opacity: 1 }, { transform: 'translateY(-40%)', opacity: 0 }], { duration: 180, easing: 'ease-in' }).finished.then(() => {
-        horaEl.textContent = h
-        textoEl.textContent = t
-        reloj.animate([{ transform: 'translateY(40%)', opacity: 0 }, { transform: 'translateY(0)', opacity: 1 }], { duration: 260, easing: 'cubic-bezier(.16,1,.3,1)' })
-      })
+      const h = (e.target as HTMLElement).dataset.hora!
+      if (h === horaActual) continue
+      horaActual = h
+      root.dataset.hora = h
     }
   }, { rootMargin: '-48% 0px -48% 0px' })
   document.querySelectorAll('[data-hora]').forEach((s) => io.observe(s))
@@ -408,16 +397,6 @@ const anchoTotal = LOCALES.reduce((a, l) => a + l.ancho, 0)
     @keyframes amanece { from { transform: translateY(40vh) scale(0.85); } to { transform: translateY(-6vh) scale(1.05); } }
   }
 
-  /* the clock: which hour of the street you are in */
-  .reloj {
-    position: fixed; left: calc(var(--gutter) + 9.6rem); top: 1.2rem; z-index: 60; display: flex; align-items: baseline; gap: 0.6rem;
-    padding: 0.5rem 0.85rem; border-radius: 999px; font-size: 0.85rem;
-    background: rgba(6, 21, 32, 0.55); color: var(--crema); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
-    border: 1px solid rgba(244, 241, 224, 0.14); transition: background-color 0.6s, color 0.6s, border-color 0.6s;
-  }
-  .reloj b { font: 700 1rem/1 var(--f-titulo); font-variation-settings: 'wdth' 80; letter-spacing: 0.01em; font-variant-numeric: tabular-nums; }
-  .reloj span { opacity: 0.75; }
-  :global(html[data-hora='manana']) .reloj, :global(html[data-hora='mediodia']) .reloj { background: rgba(255, 252, 240, 0.7); color: var(--tinta); border-color: rgba(16, 35, 46, 0.14); }
 
   /* ── headings across the page: one variable face, condensed and heavy like a painted sign, set large */
   h1, h2, h3 { font-family: var(--f-titulo); font-weight: 800; font-variation-settings: 'wdth' 72; letter-spacing: -0.005em; text-transform: none; }
@@ -699,8 +678,6 @@ const anchoTotal = LOCALES.reduce((a, l) => a + l.ancho, 0)
     .chat { position: static; }
     .confian img { height: 72px; }
     .llamada-form { grid-template-columns: 1fr; }
-    .reloj { left: calc(var(--gutter) + 7rem); top: 0.95rem; font-size: 0.78rem; padding: 0.42rem 0.7rem; }
-    .reloj span { display: none; }
   }
   @media (max-width: 480px) {
     .local-etiqueta { font-size: 0.7rem; letter-spacing: 0; padding: 0.28rem 0.3rem; }

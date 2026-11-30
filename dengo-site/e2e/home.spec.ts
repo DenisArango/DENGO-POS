@@ -24,13 +24,12 @@ test('tocar un negocio lo enciende y muestra su panel', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'La tienda' })).toBeHidden()
 })
 
-test('el cielo y el reloj siguen la sección: al cotizar es mediodía', async ({ page }) => {
+test('el cielo sigue la sección: al cotizar es mediodía', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.goto('/')
   await expect(page.locator('html')).toHaveAttribute('data-hora', 'noche')
   await page.evaluate(() => document.getElementById('cotizar')!.scrollIntoView({ block: 'center' }))
   await expect(page.locator('html')).toHaveAttribute('data-hora', 'mediodia')
-  await expect(page.locator('[data-reloj-hora]')).toHaveText('12:00 p. m.')
 })
 
 test('el armador compone el mensaje de WhatsApp', async ({ page }) => {

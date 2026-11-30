@@ -1,0 +1,23 @@
+---
+// The sky behind the page. Each section says its hour with data-hora (noche, madrugada, amanecer, manana,
+// mediodia); the sky takes the colours of the section in the middle of the screen (styles in global.css).
+// A section with data-claro also switches the header to its light version (Base.astro).
+---
+<div class="cielo" aria-hidden="true"><span class="sol"></span></div>
+
+<script>
+  const root = document.documentElement
+  const primera = document.querySelector<HTMLElement>('[data-hora]')
+  let actual = primera?.dataset.hora ?? 'noche'
+  root.dataset.hora = actual
+  const io = new IntersectionObserver((es) => {
+    for (const e of es) {
+      if (!e.isIntersecting) continue
+      const h = (e.target as HTMLElement).dataset.hora!
+      if (h === actual) continue
+      actual = h
+      root.dataset.hora = h
+    }
+  }, { rootMargin: '-48% 0px -48% 0px' })
+  document.querySelectorAll('[data-hora]').forEach((s) => io.observe(s))
+</script>

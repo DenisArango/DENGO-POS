@@ -1,31 +1,44 @@
 ---
 import Base from '../../layouts/Base.astro'
 import Icon from '../../components/Icon.astro'
+import Cielo from '../../components/Cielo.astro'
 import { SITE, SOLUCIONES } from '../../content/site'
 import { whatsappUrl } from '../../lib/whatsapp'
 
 const pos = SOLUCIONES.find((s) => s.slug === 'punto-de-venta')!
 const wa = whatsappUrl('Hola DENGO, quiero cotizar el punto de venta.')
+const cotizar = '/?negocio=tienda#cotizar'
 // the three screens, all from the demo database (never client data)
 const CAPTURAS = [
   { src: '/capturas/caja.webp', titulo: 'La caja', texto: 'Escaneas o buscas el producto, eliges contado o crédito y el total sale solo. Con factura electrónica si el cliente la pide.' },
   { src: '/capturas/inventario.webp', titulo: 'El inventario', texto: 'Cada venta descuenta de bodega. Lo que se está acabando aparece en el inicio, antes de que un cliente lo pida y no haya.' },
   { src: '/capturas/reporte.webp', titulo: 'Los reportes', texto: 'Cada venta queda guardada con su detalle, quién la cobró y su factura, por día, por caja y por sucursal.' },
 ]
+// one colour per feature, like the coloured tiles of the system itself
+const TONOS = ['#e9a24b', '#3cd282', '#60aae6', '#d87f53', '#f2c230', '#b48cf0', '#ef7b8f']
 ---
 <Base title="Punto de venta" description={pos.resumen}>
-  <section class="portada" aria-labelledby="pos-titulo">
-    <p class="ojo">Punto de venta · La tienda</p>
-    <h1 id="pos-titulo">¿Cuánto <span>vendiste hoy?</span></h1>
-    <p class="bajada">Si la respuesta está en un cuaderno, este es el sistema que lo vacía. {pos.resumen}</p>
-    <div class="acciones">
-      <a class="rotulo" href="/cotizar">Cotiza tu punto de venta <Icon name="arrow" /></a>
-      <a class="rotulo rotulo--wa" href={wa} rel="noopener" target="_blank"><Icon name="whatsapp" />{SITE.contacto.whatsappLabel}</a>
+  <Cielo />
+
+  <!-- ── night: the shop is still open -->
+  <section class="portada" data-hora="noche" aria-labelledby="pos-titulo">
+    <div class="portada-texto">
+      <p class="volver"><a href="/#soluciones">Soluciones</a> / Punto de venta</p>
+      <h1 id="pos-titulo">¿Cuánto vendiste hoy?</h1>
+      <p class="bajada">Si la respuesta está en un cuaderno, este es el sistema que lo vacía. {pos.resumen}</p>
+      <div class="acciones">
+        <a class="boton" href={cotizar}>Cotiza tu punto de venta</a>
+        <a class="boton boton--wa" href={wa} rel="noopener" target="_blank"><Icon name="whatsapp" />{SITE.contacto.whatsappLabel}</a>
+      </div>
     </div>
+    <ul class="notas" aria-label="Lo que nos dicen los dueños">
+      {pos.problemas.map((p) => <li>{p}</li>)}
+    </ul>
     <a class="baja" href="#cuaderno"><Icon name="down" />Baja y mira cómo se vacía el cuaderno</a>
   </section>
 
-  <section class="cuaderno" id="cuaderno" aria-label="Del cuaderno a la caja">
+  <!-- ── late night: the notebook under the lamp turns into the till -->
+  <section class="cuaderno" id="cuaderno" data-hora="madrugada" aria-label="Del cuaderno a la caja">
     <div class="escenario">
       <div class="lampara" aria-hidden="true"></div>
       <figure class="lienzo">
@@ -40,38 +53,40 @@ const CAPTURAS = [
     </div>
   </section>
 
-  <div class="plano" data-claro>
-    <section class="capturas" aria-labelledby="se-ve">
-      <h2 id="se-ve" class="pintado">Así se <span>ve</span></h2>
-      <p class="entrada">Pantallas reales del sistema, con datos de prueba.</p>
-      <ul>
-        {CAPTURAS.map((c) => (
-          <li>
-            <figure>
-              <img src={c.src} alt={`${c.titulo} en DENGO`} width="1600" height="1000" loading="lazy" />
-              <figcaption><strong>{c.titulo}</strong>{c.texto}</figcaption>
-            </figure>
-          </li>
-        ))}
-      </ul>
-    </section>
+  <!-- ── morning: the screens by daylight -->
+  <section class="capturas" data-hora="manana" data-claro aria-labelledby="se-ve">
+    <header class="encabezado">
+      <h2 id="se-ve">Así se ve</h2>
+      <p>Pantallas reales del sistema, con datos de prueba.</p>
+    </header>
+    <ul>
+      {CAPTURAS.map((c) => (
+        <li>
+          <figure>
+            <img src={c.src} alt={`${c.titulo} en DENGO`} width="1600" height="1000" loading="lazy" decoding="async" />
+            <figcaption><strong>{c.titulo}</strong>{c.texto}</figcaption>
+          </figure>
+        </li>
+      ))}
+    </ul>
 
-    <section class="incluye" aria-labelledby="incluye-titulo">
-      <h2 id="incluye-titulo" class="pintado pintado--chico">Qué incluye</h2>
-      <ul>
-        {pos.funciones.map((f) => <li>{f}</li>)}
+    <div class="incluye">
+      <h2 id="incluye-titulo">Qué incluye</h2>
+      <ul aria-labelledby="incluye-titulo">
+        {pos.funciones.map((f, i) => <li style={`--tono:${TONOS[i % TONOS.length]}`}>{f}</li>)}
       </ul>
-    </section>
+    </div>
+  </section>
 
-    <section class="cierre" aria-labelledby="cierre-titulo">
-      <h2 id="cierre-titulo" class="pintado">Cierra el <span>cuaderno</span></h2>
-      <p>Cuéntanos cómo vendes hoy: cuántas cajas, cuántas sucursales, qué te cuesta más. Te respondemos con una propuesta.</p>
-      <div class="acciones">
-        <a class="rotulo" href="/cotizar">Cotiza tu punto de venta <Icon name="arrow" /></a>
-        <a class="rotulo rotulo--wa" href={wa} rel="noopener" target="_blank"><Icon name="whatsapp" />{SITE.contacto.whatsappLabel}</a>
-      </div>
-    </section>
-  </div>
+  <!-- ── noon: close the notebook -->
+  <section class="cierre" data-hora="mediodia" data-claro aria-labelledby="cierre-titulo">
+    <h2 id="cierre-titulo">Cierra el cuaderno</h2>
+    <p>Cuéntanos cómo vendes hoy: cuántas cajas, cuántas sucursales, qué te cuesta más. Te respondemos con una propuesta.</p>
+    <div class="acciones">
+      <a class="boton boton--tinta" href={cotizar}>Cotiza tu punto de venta</a>
+      <a class="boton boton--wa" href={wa} rel="noopener" target="_blank"><Icon name="whatsapp" />{SITE.contacto.whatsappLabel}</a>
+    </div>
+  </section>
 </Base>
 
 <script>
@@ -81,89 +96,116 @@ const CAPTURAS = [
 </script>
 
 <style>
-  /* night, like the street: the shop is still open and the notebook is on the counter under the lamp */
+  /* ── night */
   .portada {
-    min-height: 88svh; display: grid; align-content: center; justify-items: start; gap: 1.25rem;
-    padding: 7rem var(--gutter) 3rem; max-width: 76rem; margin-inline: auto;
+    min-height: 82svh; display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 0.7fr); align-items: center; gap: 2rem 3rem;
+    padding: 7rem var(--gutter) 3rem; max-width: 80rem; margin-inline: auto; color: var(--crema);
   }
-  .ojo { font: 400 0.95rem/1 var(--f-rotulo); letter-spacing: 0.14em; text-transform: uppercase; color: var(--sodio); }
-  .portada h1 { font-size: clamp(3.2rem, 10vw, 8rem); text-transform: uppercase; color: var(--cal); max-width: 12ch; }
-  .portada h1 span { color: var(--rotulo); }
-  .bajada { font-size: clamp(1.1rem, 2vw, 1.3rem); max-width: 38rem; color: var(--texto-suave); }
-  .acciones { display: flex; flex-wrap: wrap; gap: 0.75rem; margin-top: 0.5rem; }
-  .baja { display: inline-flex; align-items: center; gap: 0.5rem; margin-top: 1.5rem; color: var(--texto-suave); text-decoration: none; }
+  .volver { font-size: 0.95rem; color: #9fb2b8; margin-bottom: 1.2rem; }
+  .volver a { color: #c9d4d6; text-underline-offset: 0.2em; }
+  .volver a:hover { color: var(--luz); }
+  .portada h1 {
+    font-size: clamp(3rem, 8vw, 7.2rem); line-height: 0.9; max-width: 9ch; color: #fff8ea; font-variation-settings: 'wdth' 64;
+    animation: titulo 1.6s cubic-bezier(.16, 1, .3, 1) both;
+  }
+  @keyframes titulo { from { font-variation-settings: 'wdth' 118; opacity: 0; letter-spacing: -0.04em; } }
+  .bajada { margin-top: 1.2rem; font-size: clamp(1.1rem, 1.5vw, 1.25rem); line-height: 1.5; max-width: 34rem; color: #c9d4d6; }
+  .portada .acciones { margin-top: 1.6rem; }
+  /* the owner's notes, stuck next to the question */
+  .notas { list-style: none; margin: 0; padding: 0; display: grid; gap: 1rem; justify-items: start; }
+  .notas li {
+    font: 600 clamp(1.4rem, 2vw, 1.8rem)/1.15 var(--f-mano); color: #23313a; padding: 0.8rem 1.1rem 0.9rem; border-radius: 3px;
+    background-image: repeating-linear-gradient(transparent 0 1.15em, rgba(24, 72, 95, 0.12) 1.15em calc(1.15em + 1px)), linear-gradient(#fffdf4, #f4eed8);
+    box-shadow: 0 18px 30px -16px rgba(0, 0, 0, 0.8); transform: rotate(-2deg);
+  }
+  .notas li:nth-child(2) { transform: rotate(1.5deg); margin-left: 2rem; }
+  @media (prefers-reduced-motion: no-preference) {
+    .notas li { animation: pega 0.7s 0.5s cubic-bezier(.34, 1.56, .64, 1) both; }
+    .notas li:nth-child(2) { animation-delay: 0.65s; }
+  }
+  @keyframes pega { from { opacity: 0; translate: 0 -18px; scale: 1.08; } }
+  .baja { grid-column: 1 / -1; display: inline-flex; align-items: center; gap: 0.5rem; color: #9fb2b8; text-decoration: none; width: fit-content; }
+  .baja:hover { color: var(--luz); }
   .baja svg { width: 20px; height: 20px; animation: baja 1.6s var(--ease-out) infinite; }
   @keyframes baja { 50% { transform: translateY(5px); } }
 
-  .cuaderno { position: relative; height: 340svh; }
+  /* ── late night: the notebook */
+  .cuaderno { position: relative; height: 340svh; color: var(--crema); }
   .escenario {
     position: sticky; top: 0; height: 100svh; display: grid; place-items: center; align-content: center; gap: 1.5rem;
     grid-template-columns: minmax(0, 1fr) 19rem; column-gap: 2.5rem; padding: 5rem var(--gutter) 2rem; max-width: 92rem; margin-inline: auto;
   }
-  .lampara { /* a warm pool of light on the counter */
-    position: absolute; inset: 0; pointer-events: none;
-    background: radial-gradient(60% 55% at 40% 50%, rgba(233, 162, 75, 0.2), transparent 70%);
-  }
+  .lampara { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(60% 55% at 40% 50%, rgba(233, 162, 75, 0.2), transparent 70%); }
   .lienzo {
     position: relative; margin: 0; width: 100%; max-height: calc(100svh - 8rem); aspect-ratio: 16 / 10;
-    border: 8px solid #0b0f12; border-radius: 6px; overflow: hidden; background: #fbf8ec;
-    box-shadow: 0 30px 60px -20px rgba(0, 0, 0, 0.8), 0 0 90px 4px rgba(233, 162, 75, 0.18);
+    border: 1px solid rgba(255, 196, 110, 0.3); border-radius: 18px; overflow: hidden; background: #fbf8ec;
+    box-shadow: 0 40px 80px -30px rgba(0, 0, 0, 0.9), 0 0 100px -20px rgba(233, 162, 75, 0.45);
   }
   .lienzo canvas, .lienzo img { position: absolute; inset: 0; width: 100%; height: 100%; }
   .cuaderno--vivo .lienzo img { visibility: hidden; }
-  .pasos { list-style: none; margin: 0; padding: 0; display: grid; gap: 1rem; align-self: center; }
+  .pasos { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.8rem; align-self: center; }
   .pasos li {
-    display: grid; gap: 0.3rem; padding: 1rem 1.1rem; border-left: 4px solid rgba(244, 241, 224, 0.15);
-    color: var(--texto-suave); opacity: 0.45; transition: opacity 400ms var(--ease-out), border-color 400ms;
+    display: grid; gap: 0.35rem; padding: 1rem 1.15rem; border-radius: 14px; color: #b9c6c9; opacity: 0.45;
+    background: rgba(14, 42, 56, 0.4); border: 1px solid rgba(244, 241, 224, 0.08);
+    transition: opacity 400ms var(--ease-out), border-color 400ms, background-color 400ms;
   }
-  .pasos strong { font: 400 1.35rem/1.05 var(--f-rotulo); text-transform: uppercase; letter-spacing: 0.02em; color: var(--cal); }
-  .pasos li.activo { opacity: 1; border-color: var(--sodio); }
+  .pasos strong { font: 800 1.3rem/1.05 var(--f-titulo); font-variation-settings: 'wdth' 84; color: #fff8ea; }
+  .pasos li.activo { opacity: 1; border-color: rgba(255, 196, 110, 0.45); background: rgba(14, 42, 56, 0.8); }
+  .pasos li.activo strong { color: var(--luz); }
   .cuaderno--quieto { height: auto; }
   .cuaderno--quieto .escenario { position: static; height: auto; }
   .cuaderno--quieto .pasos li { opacity: 1; }
 
-  /* by day: the same lime-washed wall as the home page */
-  .plano {
-    position: relative; color: var(--tinta);
-    background:
-      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.35 0 0 0 0 0.3 0 0 0 0 0.2 0 0 0 0.09 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"),
-      linear-gradient(180deg, #a9c2d8 0, #d9e1df 14rem, var(--cal) 30rem, #efe9d4 100%);
-    padding: clamp(5rem, 11vw, 8.5rem) var(--gutter) clamp(4rem, 8vw, 6rem);
-  }
-  .plano ::selection { background: var(--rotulo); color: #fff8ec; }
-  .plano :focus-visible { outline-color: var(--rotulo-hondo); }
-  .plano > section { max-width: 76rem; margin-inline: auto; }
-  .pintado { font-size: clamp(2.8rem, 7.5vw, 6rem); color: var(--tinta); text-transform: uppercase; }
-  .pintado span { color: var(--rotulo-hondo); }
-  .pintado--chico { font-size: clamp(1.8rem, 4vw, 2.6rem); }
-  .entrada { margin-top: 1rem; font-size: 1.15rem; color: var(--tinta-suave); }
-
-  .capturas ul { list-style: none; margin: clamp(2.5rem, 6vw, 4rem) 0 0; padding: 0; display: grid; gap: clamp(2.5rem, 6vw, 4.5rem); }
+  /* ── morning */
+  .capturas, .cierre { padding: clamp(5rem, 12vh, 8rem) var(--gutter); }
+  .capturas > *, .cierre > * { max-width: 80rem; margin-inline: auto; }
+  .capturas { color: var(--tinta); }
+  .encabezado { display: grid; gap: 0.9rem; margin-bottom: clamp(2.5rem, 6vw, 4rem); }
+  .encabezado h2, .incluye h2, .cierre h2 { font-size: clamp(2.6rem, 6.5vw, 5.6rem); line-height: 0.95; color: #12303f; }
+  .encabezado p { font-size: 1.15rem; color: #2f4552; }
+  .capturas > ul { list-style: none; padding: 0; display: grid; gap: clamp(3rem, 7vw, 5rem); }
   .capturas figure { margin: 0; display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); gap: clamp(1.25rem, 3vw, 2.5rem); align-items: center; }
   .capturas li:nth-child(even) figure { grid-template-columns: minmax(0, 1fr) minmax(0, 1.7fr); }
   .capturas li:nth-child(even) img { order: 2; }
-  .capturas img { width: 100%; height: auto; border: 6px solid #0b0f12; border-radius: 6px; box-shadow: 0 24px 44px -22px rgba(16, 35, 46, 0.6); background: #fff; }
-  .capturas figcaption { display: grid; gap: 0.5rem; font-size: 1.1rem; line-height: 1.55; color: var(--tinta-suave); }
-  .capturas figcaption strong { font: 400 clamp(1.8rem, 3vw, 2.4rem)/1 var(--f-rotulo); text-transform: uppercase; color: var(--tinta); }
+  .capturas img {
+    width: 100%; height: auto; border-radius: 16px; background: #fff; border: 1px solid rgba(18, 48, 63, 0.1);
+    box-shadow: 0 40px 70px -40px rgba(16, 35, 46, 0.7); transition: transform 0.6s cubic-bezier(.16, 1, .3, 1);
+  }
+  .capturas li:nth-child(odd) img { transform: rotate(-0.8deg); }
+  .capturas li:nth-child(even) img { transform: rotate(0.8deg); }
+  .capturas figure:hover img { transform: rotate(0deg) translateY(-4px); }
+  .capturas figcaption { display: grid; gap: 0.6rem; font-size: 1.12rem; line-height: 1.55; color: #2f4552; }
+  .capturas figcaption strong { font: 800 clamp(1.8rem, 3vw, 2.5rem)/1 var(--f-titulo); font-variation-settings: 'wdth' 76; color: #12303f; }
 
-  .incluye { margin-top: clamp(4.5rem, 10vw, 7rem); display: grid; gap: 1.5rem; }
+  .incluye { margin-top: clamp(5rem, 11vw, 8rem); display: grid; gap: 1.8rem; }
   .incluye ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 0.6rem; }
   .incluye li {
-    font: 400 1.15rem/1 var(--f-rotulo); text-transform: uppercase; letter-spacing: 0.03em;
-    padding: 0.75em 1em 0.7em; background: #fffdf6; border: 3px solid #0b0f12; border-radius: 3px;
-    box-shadow: 0 10px 18px -12px rgba(0, 0, 0, 0.5);
+    display: inline-flex; align-items: center; gap: 0.6rem; padding: 0.75rem 1.1rem; border-radius: 999px; font-weight: 600; color: #12303f;
+    background: #fffdf6; box-shadow: 0 12px 24px -16px rgba(16, 35, 46, 0.6); transition: transform 0.3s cubic-bezier(.34, 1.56, .64, 1);
   }
-  .incluye li:nth-child(3n + 1) { background: var(--amarillo); }
-  .incluye li:nth-child(3n + 2) { background: #bfe0cf; }
+  .incluye li::before { content: ''; width: 0.7rem; height: 0.7rem; border-radius: 50%; background: var(--tono); box-shadow: 0 0 0 4px color-mix(in srgb, var(--tono) 22%, transparent); }
+  .incluye li:hover { transform: translateY(-3px) rotate(-1deg); }
 
-  .cierre { margin-top: clamp(4.5rem, 10vw, 7rem); display: grid; gap: 1.25rem; justify-items: start; }
-  .cierre p { font-size: 1.2rem; max-width: 36rem; color: var(--tinta-suave); }
+  /* ── noon */
+  .cierre { color: #1d1206; display: grid; gap: 1.3rem; justify-items: start; padding-inline: max(var(--gutter), calc((100% - 80rem) / 2)); }
+  .cierre > * { margin-inline: 0; }
+  .cierre h2 { color: #1d1206; }
+  .cierre p { font-size: 1.2rem; max-width: 36rem; color: #3a2614; }
+
+  @supports ((animation-timeline: view()) and (animation-range: 0% 100%)) {
+    @media (prefers-reduced-motion: no-preference) {
+      .encabezado h2, .incluye h2, .cierre h2 { animation: respira linear both; animation-timeline: view(); animation-range: entry 0% cover 40%; }
+      @keyframes respira { from { font-variation-settings: 'wdth' 125; opacity: 0; translate: 0 0.4em; } to { font-variation-settings: 'wdth' 72; opacity: 1; translate: 0 0; } }
+    }
+  }
 
   @media (max-width: 860px) {
+    .portada { grid-template-columns: 1fr; min-height: auto; padding-top: 6rem; }
+    .notas li:nth-child(2) { margin-left: 1rem; }
     .escenario { grid-template-columns: 1fr; padding-top: 4.5rem; align-content: center; }
     .lienzo { max-height: none; }
     .pasos { display: block; min-height: 7.5rem; }
-    .pasos li { display: none; border-left: 0; padding: 0; }
+    .pasos li { display: none; }
     .pasos li.activo { display: grid; }
     .cuaderno--quieto .pasos li { display: grid; margin-bottom: 1rem; }
     .capturas figure, .capturas li:nth-child(even) figure { grid-template-columns: 1fr; }

@@ -1,6 +1,7 @@
 ---
 import Base from '../layouts/Base.astro'
 import Icon from '../components/Icon.astro'
+import Cielo from '../components/Cielo.astro'
 import { SITE, SOLUCIONES } from '../content/site'
 import { LOCALES, CAPTURA_SOLUCION, NEGOCIOS } from '../content/portada'
 import { whatsappUrl } from '../lib/whatsapp'
@@ -10,7 +11,7 @@ import { whatsappUrl } from '../lib/whatsapp'
 const anchoTotal = LOCALES.reduce((a, l) => a + l.ancho, 0)
 ---
 <Base description="DENGO es un estudio guatemalteco de software: punto de venta, facturación FEL, páginas web, portales de pedidos y sistemas a la medida con IA.">
-  <div class="cielo" aria-hidden="true"><span class="sol"></span></div>
+  <Cielo />
 
   <!-- ── 7:40 p. m. — the street at night -->
   <section class="portada" data-hora="noche" aria-labelledby="portada-titulo">
@@ -255,19 +256,6 @@ const anchoTotal = LOCALES.reduce((a, l) => a + l.ancho, 0)
     b.addEventListener('blur', () => calle.hover(-1))
   })
 
-  // ── the hour: each section is a time of day; the sky follows the section in the middle of the screen
-  let horaActual = 'noche'
-  const io = new IntersectionObserver((es) => {
-    for (const e of es) {
-      if (!e.isIntersecting) continue
-      const h = (e.target as HTMLElement).dataset.hora!
-      if (h === horaActual) continue
-      horaActual = h
-      root.dataset.hora = h
-    }
-  }, { rootMargin: '-48% 0px -48% 0px' })
-  document.querySelectorAll('[data-hora]').forEach((s) => io.observe(s))
-  root.dataset.hora = 'noche'
 
   // ── the list: on a mouse, the real screen follows the cursor over each row
   const lista = document.querySelector<HTMLElement>('.lista')!
@@ -336,6 +324,8 @@ const anchoTotal = LOCALES.reduce((a, l) => a + l.ancho, 0)
     if (extra) form.querySelector<HTMLTextAreaElement>('textarea')!.value = extra
     componer()
   }
+  const desde = new URLSearchParams(location.search).get('negocio')
+  if (desde) preelegir(desde)
   document.querySelectorAll<HTMLElement>('[data-cotizar]').forEach((a) => a.addEventListener('click', () => preelegir(a.dataset.cotizar!)))
   document.querySelectorAll<HTMLElement>('[data-cotizar-sol]').forEach((a) =>
     a.addEventListener('click', () => {
@@ -372,16 +362,6 @@ const anchoTotal = LOCALES.reduce((a, l) => a + l.ancho, 0)
 
 <style>
   /* ── the sky behind the whole page: its two colours follow the hour */
-  @property --cielo-a { syntax: '<color>'; inherits: true; initial-value: #061520; }
-  @property --cielo-b { syntax: '<color>'; inherits: true; initial-value: #0b2433; }
-  :global(html) { transition: --cielo-a 1.1s ease, --cielo-b 1.1s ease; }
-  :global(html[data-hora='noche']) { --cielo-a: #061520; --cielo-b: #0b2433; }
-  :global(html[data-hora='madrugada']) { --cielo-a: #0a2230; --cielo-b: #102f40; }
-  :global(html[data-hora='amanecer']) { --cielo-a: #16455c; --cielo-b: #9a5f4c; }
-  :global(html[data-hora='manana']) { --cielo-a: #f4f1e0; --cielo-b: #ece4c9; }
-  :global(html[data-hora='mediodia']) { --cielo-a: #eba065; --cielo-b: #d87f53; }
-  :global(body) { background: #061520; }
-  .cielo { position: fixed; inset: 0; z-index: -1; background: linear-gradient(180deg, var(--cielo-a), var(--cielo-b)); overflow: hidden; }
 
   /* the sun only exists at dawn: it rises behind «Así trabajamos» */
   .sol {
@@ -398,19 +378,12 @@ const anchoTotal = LOCALES.reduce((a, l) => a + l.ancho, 0)
   }
 
 
-  /* ── headings across the page: one variable face, condensed and heavy like a painted sign, set large */
-  h1, h2, h3 { font-family: var(--f-titulo); font-weight: 800; font-variation-settings: 'wdth' 72; letter-spacing: -0.005em; text-transform: none; }
 
   @supports ((animation-timeline: view()) and (animation-range: 0% 100%)) {
     @media (prefers-reduced-motion: no-preference) {
       .encabezado h2, .como h2 { animation: respira linear both; animation-timeline: view(); animation-range: entry 0% cover 40%; }
       @keyframes respira { from { font-variation-settings: 'wdth' 125; opacity: 0; translate: 0 0.4em; } to { font-variation-settings: 'wdth' 72; opacity: 1; translate: 0 0; } }
     }
-  }
-  /* film grain over the sky, so the colour fields don't look flat */
-  .cielo::after {
-    content: ''; position: absolute; inset: 0; opacity: 0.07; mix-blend-mode: overlay;
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
   }
 
   /* ── 7:40 p. m. */
@@ -511,22 +484,6 @@ const anchoTotal = LOCALES.reduce((a, l) => a + l.ancho, 0)
   .encabezado h2 { font-size: clamp(2.6rem, 6.5vw, 5.6rem); line-height: 0.95; }
   .encabezado p { max-width: 36rem; font-size: 1.15rem; line-height: 1.5; }
 
-  .boton {
-    display: inline-flex; align-items: center; gap: 0.55rem; padding: 0.85rem 1.25rem; border-radius: 999px; text-decoration: none;
-    font: 700 1rem/1 var(--f-titulo); font-variation-settings: 'wdth' 96; letter-spacing: 0.01em;
-    background: linear-gradient(135deg, #e9a24b, #d87f53); color: #1d1206; border: 0; cursor: pointer;
-    box-shadow: 0 12px 30px -12px rgba(233, 162, 75, 0.9), inset 0 1px 0 rgba(255, 255, 255, 0.35);
-    transition: transform 0.25s cubic-bezier(.16, 1, .3, 1), box-shadow 0.25s, font-variation-settings 0.35s;
-  }
-  .boton:hover { transform: translateY(-2px); box-shadow: 0 18px 38px -12px rgba(233, 162, 75, 1), inset 0 1px 0 rgba(255, 255, 255, 0.35); }
-  .boton:active { transform: translateY(0) scale(0.98); }
-  .boton--chico { padding: 0.7rem 1.05rem; font-size: 0.95rem; }
-  .boton--wa { background: #1f7a4f; color: #fff; box-shadow: 0 12px 30px -12px rgba(31, 122, 79, 0.9); }
-  .boton--wa:hover { box-shadow: 0 18px 38px -12px rgba(31, 122, 79, 1); }
-  .boton svg { width: 1.2em; height: 1.2em; }
-  .enlace { color: inherit; font-weight: 600; text-underline-offset: 0.25em; }
-  .enlace:hover { color: var(--luz); }
-  .acciones { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem 1.2rem; margin-top: 0.4rem; }
 
   /* ── 9:30 p. m.: the list */
   .soluciones { color: var(--crema); }

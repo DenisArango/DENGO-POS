@@ -1,7 +1,7 @@
 // Plays the street video with the scroll (SequenceCanvas) and keeps the story clock in step.
 import { SequenceCanvas } from './SequenceCanvas'
 import { chooseTier, readSignals } from '../lib/tier'
-import { chapterAt, scrollMap, type Chapter } from '../lib/video'
+import { chapterAt, crossedStop, scrollMap, type Chapter } from '../lib/video'
 
 type ClockChapter = Chapter & { label: string }
 
@@ -54,4 +54,39 @@ export async function boot(root: HTMLElement) {
   addEventListener('scroll', () => { if (!ticking) { ticking = true; requestAnimationFrame(update) } }, { passive: true })
   addEventListener('resize', update)
   update()
+  stopGate(root, map)
+}
+
+/** Real stops: when the scroll goes past a stop (in front of a place, its notes, its solution…) the page parks
+ *  right there and swallows the scroll inertia for a moment, so a fast flick can't run through the story. */
+function stopGate(root: HTMLElement, map: ReturnType<typeof scrollMap>) {
+  const LOCK_MS = 700
+  let ys: number[] = []
+  const measure = () => {
+    const top = root.getBoundingClientRect().top + scrollY
+    const run = root.offsetHeight - innerHeight
+    ys = map.stops.map((_, i) => Math.round(top + (map.centerOf(i) / map.total) * run))
+  }
+  measure()
+  addEventListener('resize', measure)
+  let last = scrollY, held = -1, skip = -1, until = 0
+  const park = (y: number) => scrollTo({ top: y, behavior: 'instant' as ScrollBehavior })
+  const locked = () => performance.now() < until
+  const eat = (e: Event) => { if (locked()) e.preventDefault() }
+  addEventListener('wheel', eat, { passive: false })
+  addEventListener('touchmove', eat, { passive: false })
+  addEventListener('keydown', (e) => {
+    if (locked() && [' ', 'PageDown', 'PageUp', 'ArrowDown', 'ArrowUp', 'Home', 'End'].includes(e.key)) e.preventDefault()
+  })
+  addEventListener('scroll', () => {
+    const y = scrollY
+    if (locked()) { if (Math.abs(y - ys[held]) > 1) park(ys[held]); return }
+    if (skip >= 0 && Math.abs(y - ys[skip]) > 40) skip = -1
+    const i = crossedStop(last, y, ys, skip, innerHeight * 1.5)
+    if (i >= 0) {
+      held = skip = i; until = performance.now() + LOCK_MS; last = ys[i]
+      park(ys[i]); return
+    }
+    last = y
+  }, { passive: true })
 }

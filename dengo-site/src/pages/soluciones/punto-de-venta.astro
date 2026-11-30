@@ -1,0 +1,172 @@
+---
+import Base from '../../layouts/Base.astro'
+import Icon from '../../components/Icon.astro'
+import { SITE, SOLUCIONES } from '../../content/site'
+import { whatsappUrl } from '../../lib/whatsapp'
+
+const pos = SOLUCIONES.find((s) => s.slug === 'punto-de-venta')!
+const wa = whatsappUrl('Hola DENGO, quiero cotizar el punto de venta.')
+// the three screens, all from the demo database (never client data)
+const CAPTURAS = [
+  { src: '/capturas/caja.webp', titulo: 'La caja', texto: 'Escaneas o buscas el producto, eliges contado o crédito y el total sale solo. Con factura electrónica si el cliente la pide.' },
+  { src: '/capturas/inventario.webp', titulo: 'El inventario', texto: 'Cada venta descuenta de bodega. Lo que se está acabando aparece en el inicio, antes de que un cliente lo pida y no haya.' },
+  { src: '/capturas/reporte.webp', titulo: 'Los reportes', texto: 'Cada venta queda guardada con su detalle, quién la cobró y su factura, por día, por caja y por sucursal.' },
+]
+---
+<Base title="Punto de venta" description={pos.resumen}>
+  <section class="portada" aria-labelledby="pos-titulo">
+    <p class="ojo">Punto de venta · La tienda</p>
+    <h1 id="pos-titulo">¿Cuánto <span>vendiste hoy?</span></h1>
+    <p class="bajada">Si la respuesta está en un cuaderno, este es el sistema que lo vacía. {pos.resumen}</p>
+    <div class="acciones">
+      <a class="rotulo" href="/cotizar">Cotiza tu punto de venta <Icon name="arrow" /></a>
+      <a class="rotulo rotulo--wa" href={wa} rel="noopener" target="_blank"><Icon name="whatsapp" />{SITE.contacto.whatsappLabel}</a>
+    </div>
+    <a class="baja" href="#cuaderno"><Icon name="down" />Baja y mira cómo se vacía el cuaderno</a>
+  </section>
+
+  <section class="cuaderno" id="cuaderno" aria-label="Del cuaderno a la caja">
+    <div class="escenario">
+      <div class="lampara" aria-hidden="true"></div>
+      <figure class="lienzo">
+        <canvas aria-hidden="true"></canvas>
+        <img data-final src="/capturas/caja.webp" alt="La caja de DENGO con una venta de cinco artículos de librería por Q49.10" width="1600" height="1000" />
+      </figure>
+      <ol class="pasos">
+        <li data-paso class="activo"><strong>Así se lleva hoy</strong>Cinco ventas a mano, una suma que no cuadra y una duda sobre la bodega.</li>
+        <li data-paso><strong>La tinta se levanta</strong>Lo que estaba en papel se vuelve datos: cada artículo, cada precio.</li>
+        <li data-paso><strong>Y cae en la caja</strong>La misma venta, cobrada en segundos. El total es Q49.10 y el inventario ya se descontó.</li>
+      </ol>
+    </div>
+  </section>
+
+  <div class="plano" data-claro>
+    <section class="capturas" aria-labelledby="se-ve">
+      <h2 id="se-ve" class="pintado">Así se <span>ve</span></h2>
+      <p class="entrada">Pantallas reales del sistema, con datos de prueba.</p>
+      <ul>
+        {CAPTURAS.map((c) => (
+          <li>
+            <figure>
+              <img src={c.src} alt={`${c.titulo} en DENGO`} width="1600" height="1000" loading="lazy" />
+              <figcaption><strong>{c.titulo}</strong>{c.texto}</figcaption>
+            </figure>
+          </li>
+        ))}
+      </ul>
+    </section>
+
+    <section class="incluye" aria-labelledby="incluye-titulo">
+      <h2 id="incluye-titulo" class="pintado pintado--chico">Qué incluye</h2>
+      <ul>
+        {pos.funciones.map((f) => <li>{f}</li>)}
+      </ul>
+    </section>
+
+    <section class="cierre" aria-labelledby="cierre-titulo">
+      <h2 id="cierre-titulo" class="pintado">Cierra el <span>cuaderno</span></h2>
+      <p>Cuéntanos cómo vendes hoy: cuántas cajas, cuántas sucursales, qué te cuesta más. Te respondemos con una propuesta.</p>
+      <div class="acciones">
+        <a class="rotulo" href="/cotizar">Cotiza tu punto de venta <Icon name="arrow" /></a>
+        <a class="rotulo rotulo--wa" href={wa} rel="noopener" target="_blank"><Icon name="whatsapp" />{SITE.contacto.whatsappLabel}</a>
+      </div>
+    </section>
+  </div>
+</Base>
+
+<script>
+  import { cuaderno } from '../../components/cuaderno'
+  const root = document.querySelector<HTMLElement>('.cuaderno')
+  if (root) cuaderno(root)
+</script>
+
+<style>
+  /* night, like the street: the shop is still open and the notebook is on the counter under the lamp */
+  .portada {
+    min-height: 88svh; display: grid; align-content: center; justify-items: start; gap: 1.25rem;
+    padding: 7rem var(--gutter) 3rem; max-width: 76rem; margin-inline: auto;
+  }
+  .ojo { font: 400 0.95rem/1 var(--f-rotulo); letter-spacing: 0.14em; text-transform: uppercase; color: var(--sodio); }
+  .portada h1 { font-size: clamp(3.2rem, 10vw, 8rem); text-transform: uppercase; color: var(--cal); max-width: 12ch; }
+  .portada h1 span { color: var(--rotulo); }
+  .bajada { font-size: clamp(1.1rem, 2vw, 1.3rem); max-width: 38rem; color: var(--texto-suave); }
+  .acciones { display: flex; flex-wrap: wrap; gap: 0.75rem; margin-top: 0.5rem; }
+  .baja { display: inline-flex; align-items: center; gap: 0.5rem; margin-top: 1.5rem; color: var(--texto-suave); text-decoration: none; }
+  .baja svg { width: 20px; height: 20px; animation: baja 1.6s var(--ease-out) infinite; }
+  @keyframes baja { 50% { transform: translateY(5px); } }
+
+  .cuaderno { position: relative; height: 340svh; }
+  .escenario {
+    position: sticky; top: 0; height: 100svh; display: grid; place-items: center; align-content: center; gap: 1.5rem;
+    grid-template-columns: minmax(0, 1fr) 19rem; column-gap: 2.5rem; padding: 5rem var(--gutter) 2rem; max-width: 92rem; margin-inline: auto;
+  }
+  .lampara { /* a warm pool of light on the counter */
+    position: absolute; inset: 0; pointer-events: none;
+    background: radial-gradient(60% 55% at 40% 50%, rgba(233, 162, 75, 0.2), transparent 70%);
+  }
+  .lienzo {
+    position: relative; margin: 0; width: 100%; max-height: calc(100svh - 8rem); aspect-ratio: 16 / 10;
+    border: 8px solid #0b0f12; border-radius: 6px; overflow: hidden; background: #fbf8ec;
+    box-shadow: 0 30px 60px -20px rgba(0, 0, 0, 0.8), 0 0 90px 4px rgba(233, 162, 75, 0.18);
+  }
+  .lienzo canvas, .lienzo img { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .cuaderno--vivo .lienzo img { visibility: hidden; }
+  .pasos { list-style: none; margin: 0; padding: 0; display: grid; gap: 1rem; align-self: center; }
+  .pasos li {
+    display: grid; gap: 0.3rem; padding: 1rem 1.1rem; border-left: 4px solid rgba(244, 241, 224, 0.15);
+    color: var(--texto-suave); opacity: 0.45; transition: opacity 400ms var(--ease-out), border-color 400ms;
+  }
+  .pasos strong { font: 400 1.35rem/1.05 var(--f-rotulo); text-transform: uppercase; letter-spacing: 0.02em; color: var(--cal); }
+  .pasos li.activo { opacity: 1; border-color: var(--sodio); }
+  .cuaderno--quieto { height: auto; }
+  .cuaderno--quieto .escenario { position: static; height: auto; }
+  .cuaderno--quieto .pasos li { opacity: 1; }
+
+  /* by day: the same lime-washed wall as the home page */
+  .plano {
+    position: relative; color: var(--tinta);
+    background:
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.35 0 0 0 0 0.3 0 0 0 0 0.2 0 0 0 0.09 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"),
+      linear-gradient(180deg, #a9c2d8 0, #d9e1df 14rem, var(--cal) 30rem, #efe9d4 100%);
+    padding: clamp(5rem, 11vw, 8.5rem) var(--gutter) clamp(4rem, 8vw, 6rem);
+  }
+  .plano ::selection { background: var(--rotulo); color: #fff8ec; }
+  .plano :focus-visible { outline-color: var(--rotulo-hondo); }
+  .plano > section { max-width: 76rem; margin-inline: auto; }
+  .pintado { font-size: clamp(2.8rem, 7.5vw, 6rem); color: var(--tinta); text-transform: uppercase; }
+  .pintado span { color: var(--rotulo-hondo); }
+  .pintado--chico { font-size: clamp(1.8rem, 4vw, 2.6rem); }
+  .entrada { margin-top: 1rem; font-size: 1.15rem; color: var(--tinta-suave); }
+
+  .capturas ul { list-style: none; margin: clamp(2.5rem, 6vw, 4rem) 0 0; padding: 0; display: grid; gap: clamp(2.5rem, 6vw, 4.5rem); }
+  .capturas figure { margin: 0; display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); gap: clamp(1.25rem, 3vw, 2.5rem); align-items: center; }
+  .capturas li:nth-child(even) figure { grid-template-columns: minmax(0, 1fr) minmax(0, 1.7fr); }
+  .capturas li:nth-child(even) img { order: 2; }
+  .capturas img { width: 100%; height: auto; border: 6px solid #0b0f12; border-radius: 6px; box-shadow: 0 24px 44px -22px rgba(16, 35, 46, 0.6); background: #fff; }
+  .capturas figcaption { display: grid; gap: 0.5rem; font-size: 1.1rem; line-height: 1.55; color: var(--tinta-suave); }
+  .capturas figcaption strong { font: 400 clamp(1.8rem, 3vw, 2.4rem)/1 var(--f-rotulo); text-transform: uppercase; color: var(--tinta); }
+
+  .incluye { margin-top: clamp(4.5rem, 10vw, 7rem); display: grid; gap: 1.5rem; }
+  .incluye ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 0.6rem; }
+  .incluye li {
+    font: 400 1.15rem/1 var(--f-rotulo); text-transform: uppercase; letter-spacing: 0.03em;
+    padding: 0.75em 1em 0.7em; background: #fffdf6; border: 3px solid #0b0f12; border-radius: 3px;
+    box-shadow: 0 10px 18px -12px rgba(0, 0, 0, 0.5);
+  }
+  .incluye li:nth-child(3n + 1) { background: var(--amarillo); }
+  .incluye li:nth-child(3n + 2) { background: #bfe0cf; }
+
+  .cierre { margin-top: clamp(4.5rem, 10vw, 7rem); display: grid; gap: 1.25rem; justify-items: start; }
+  .cierre p { font-size: 1.2rem; max-width: 36rem; color: var(--tinta-suave); }
+
+  @media (max-width: 860px) {
+    .escenario { grid-template-columns: 1fr; padding-top: 4.5rem; align-content: center; }
+    .lienzo { max-height: none; }
+    .pasos { display: block; min-height: 7.5rem; }
+    .pasos li { display: none; border-left: 0; padding: 0; }
+    .pasos li.activo { display: grid; }
+    .cuaderno--quieto .pasos li { display: grid; margin-bottom: 1rem; }
+    .capturas figure, .capturas li:nth-child(even) figure { grid-template-columns: 1fr; }
+    .capturas li:nth-child(even) img { order: 0; }
+  }
+</style>

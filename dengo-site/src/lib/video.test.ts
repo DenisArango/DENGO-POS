@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { chaptersFromTimeline, chapterAt, scrollShare } from './video'
+import { chaptersFromTimeline, chapterAt, scrollShare, crossedStop } from './video'
 
 const timeline = {
   frames: 777,
@@ -62,5 +62,34 @@ describe('topes del scroll', () => {
   it('cada tarjeta va al centro de su pausa', () => {
     expect(m.centerOf(0)).toBe(25)
     expect(m.centerOf(1)).toBe(75)
+  })
+})
+
+describe('crossedStop', () => {
+  const ys = [100, 300, 500]
+
+  it('bajando, se detiene en el primer tope que cruza', () => {
+    expect(crossedStop(50, 120, ys)).toBe(0)
+    expect(crossedStop(50, 350, ys)).toBe(0)
+    expect(crossedStop(120, 350, ys)).toBe(1)
+  })
+
+  it('subiendo, también', () => {
+    expect(crossedStop(550, 280, ys)).toBe(2)
+    expect(crossedStop(250, 50, ys)).toBe(0)
+  })
+
+  it('sin cruzar nada no hay tope', () => {
+    expect(crossedStop(120, 200, ys)).toBe(-1)
+    expect(crossedStop(200, 200, ys)).toBe(-1)
+  })
+
+  it('el tope recién soltado no vuelve a atrapar', () => {
+    expect(crossedStop(100, 140, ys, 0)).toBe(-1)
+    expect(crossedStop(100, 320, ys, 0)).toBe(1)
+  })
+
+  it('un salto grande (un enlace a otra parte) no se detiene', () => {
+    expect(crossedStop(0, 2000, ys, -1, 900)).toBe(-1)
   })
 })

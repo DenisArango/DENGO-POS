@@ -25,8 +25,8 @@ type Card =
 const cards: Card[] = [
   { kind: 'intro', id: 'inicio', at: 0, poster: 'intro' },
   ...PARADAS.flatMap((p) => [
-    { kind: 'problema' as const, id: `${p.lugar}-problema`, at: stopAt(p.lugar, 32), poster: p.lugar, parada: p },  // notes, still readable, hexagon arriving
-    { kind: 'solucion' as const, id: p.lugar, at: stopAt(p.lugar, 90), poster: p.lugar, parada: p },             // the system's screen
+    { kind: 'problema' as const, id: `${p.lugar}-problema`, at: stopAt(p.lugar, 44), poster: p.lugar, parada: p },  // notes, still readable, hexagon arriving
+    { kind: 'solucion' as const, id: p.lugar, at: stopAt(p.lugar, 102), poster: p.lugar, parada: p },            // the system's screen
   ]),
   { kind: 'texto', id: 'amanece', at: stopAt('amanecer', 40), poster: 'amanecer', titulo: 'Amanece, y así crece un negocio con DENGO',
     texto: 'Un camino posible, ilustrado con una tienda inventada: La Bendición. Abre como siempre, pero ahora con su caja en orden.', enlaces: ['punto-de-venta'] },
@@ -42,8 +42,10 @@ const LABEL: Record<string, string> = {
   amanecer: 'Amanece', crece: 'La Bendición abre', factura: 'Factura y promociones', pedidos: 'Pedidos en línea', piso2: 'Crece',
 }
 const clockData = chapters.map((c) => ({ ...c, label: LABEL[c.id] ?? '' }))
-// cards carry their stop frame in `at`; turn it into a share of the whole scroll (pauses included)
-const map = scrollMap(frames, cards.map((c) => c.at), HOLD)
+// cards carry their stop frame in `at`; turn it into a share of the whole scroll (pauses included).
+// One more stop per place with no card: just arrived in front of it (the clock already says where we are)
+const frente = PARADAS.map((p) => stopAt(p.lugar, 24))
+const map = scrollMap(frames, [...cards.map((c) => c.at), ...frente], HOLD)
 const share = (frame: number) => (frame <= 0 ? 0 : map.centerOf(map.stops.indexOf(frame)) / map.total)
 const poster = (id: string, o: 'horizontal' | 'vertical') => `/calle/video/${o}-posters/${id}`
 ---
@@ -133,9 +135,7 @@ const poster = (id: string, o: 'horizontal' | 'vertical') => `/calle/video/${o}-
 
   /* with the video: a sticky stage, and every card placed in the scroll where its moment plays */
   :global(html.con-video) .calle { height: calc(var(--units) * var(--per-unit) + 100svh); }
-  /* stops: the scroll settles on each card, where its moment is sharpest */
-  :global(html.con-video) { scroll-snap-type: y proximity; }
-  :global(html.con-video) .momento { scroll-snap-align: start; }
+  /* the stops themselves are a scroll gate in street-video.ts (scroll-snap fought it and let fast flicks through) */
   :global(html.con-video) .escenario { display: block; position: sticky; top: 0; height: 100svh; z-index: 0; overflow: hidden; }
   :global(html.con-video) .video { width: 100%; height: 100%; display: block; }
   :global(html.con-video) .momento {
@@ -211,6 +211,8 @@ const poster = (id: string, o: 'horizontal' | 'vertical') => `/calle/video/${o}-
   @media (orientation: portrait), (max-width: 720px) {
     .momento { align-items: end; padding-bottom: 6.5rem; }
     .momento--problema { align-items: start; padding-top: 5.5rem; }
+    /* over the video the sky holds the notes and the symbol: the card goes down, over the street */
+    :global(html.con-video) .momento--problema { align-items: end; padding-top: 0; }
     .momento::after, .velo { background: linear-gradient(0deg, rgba(8, 26, 36, 0.7) 0%, rgba(8, 26, 36, 0) 55%); }
     .caja-luz::before, .caja-luz::after { height: 0; }
     .reloj { top: 4.4rem; bottom: auto; right: 0.75rem; min-width: 0; padding: 0.45rem 0.7rem; }

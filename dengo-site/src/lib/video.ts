@@ -53,3 +53,18 @@ export function scrollMap(frames: number, stops: number[], hold: number) {
     centerOf(i: number): number { return starts[i] + hold / 2 },
   }
 }
+
+/** The stop the scroll just went past, going from `from` to `to` (page pixels): the first one in the direction of
+ *  travel, or -1. `skip` is the stop just released, so it doesn't catch the scroll again on the way out.
+ *  Big jumps (an anchor link, more than `maxJump`) never stop. */
+export function crossedStop(from: number, to: number, stops: number[], skip = -1, maxJump = Infinity): number {
+  if (from === to || Math.abs(to - from) > maxJump) return -1
+  const down = to > from
+  let hit = -1
+  stops.forEach((y, i) => {
+    if (i === skip) return
+    const crossed = down ? y > from && y <= to : y < from && y >= to
+    if (crossed && (hit < 0 || (down ? y < stops[hit] : y > stops[hit]))) hit = i
+  })
+  return hit
+}

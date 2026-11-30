@@ -1,0 +1,139 @@
+---
+import '../styles/global.css'
+import { SITE } from '../content/site'
+import { whatsappUrl } from '../lib/whatsapp'
+import Icon from '../components/Icon.astro'
+
+interface Props { title?: string; description?: string; image?: string }
+const { title, description = SITE.lema, image = '/og/inicio.jpg' } = Astro.props
+const full = title ? `${title} · ${SITE.nombre}` : `${SITE.nombre} · ${SITE.lema}`
+const canonical = new URL(Astro.url.pathname, Astro.site)
+const path = Astro.url.pathname
+const nav = [
+  { href: '/#soluciones', label: 'Soluciones' },
+  { href: '/#como', label: 'Cómo trabajamos' },
+  { href: '/#nosotros', label: 'Nosotros' },
+  { href: '/#cotizar', label: 'Cotizar' },
+]
+---
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>{full}</title>
+    <meta name="description" content={description} />
+    <meta name="theme-color" content="#081a24" />
+    <link rel="canonical" href={canonical} />
+    <link rel="icon" href="/brand/Logo_isotipo_icono_app_dengo.svg" type="image/svg+xml" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content={full} />
+    <meta property="og:description" content={description} />
+    <meta property="og:image" content={new URL(image, Astro.site)} />
+    <meta property="og:locale" content="es_GT" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <slot name="head" />
+  </head>
+  <body>
+    <a class="skip" href="#contenido">Saltar al contenido</a>
+    <header class="barra">
+      <a class="marca" href="/" aria-label="DENGO, inicio">
+        <img class="logo-oscuro" src="/brand/Logo_horizontal_fondo_oscuro_dengo.svg" alt="DENGO" width="148" height="40" />
+        <img class="logo-claro" src="/brand/Logo_horizontal_fondo_blanco_dengo.svg" alt="" width="148" height="40" />
+      </a>
+      <nav aria-label="Principal">
+        <ul>
+          {nav.map((n) => (
+            <li><a href={n.href} aria-current={path === n.href ? 'page' : undefined}>{n.label}</a></li>
+          ))}
+        </ul>
+      </nav>
+      <a class="barra-wa" href={whatsappUrl('Hola DENGO, quiero cotizar una solución.')} rel="noopener" target="_blank">
+        <Icon name="whatsapp" /><span>{SITE.contacto.whatsappLabel}</span>
+      </a>
+    </header>
+    <div id="contenido"><slot /></div>
+    <script>
+      // over the day-time city plan the bar switches to its light version
+      const barra = document.querySelector('.barra')!
+      const claros = document.querySelectorAll('[data-claro]')
+      const marcar = () => barra.classList.toggle('barra--fondo', scrollY > 40)
+      addEventListener('scroll', marcar, { passive: true })
+      marcar()
+      const dentro = new Set<Element>()
+      if (claros.length) {
+        const io = new IntersectionObserver((es) => {
+          for (const e of es) e.isIntersecting ? dentro.add(e.target) : dentro.delete(e.target)
+          barra.classList.toggle('barra--clara', dentro.size > 0)
+        }, { rootMargin: '0px 0px -92% 0px' })
+        claros.forEach((c) => io.observe(c))
+      }
+    </script>
+    <footer class="pie">
+      <img src="/brand/Logo_horizontal_fondo_oscuro_dengo.svg" alt="DENGO" width="148" height="40" loading="lazy" />
+      <p>{SITE.lema}. Guatemala, desde 2026.</p>
+      <ul>
+        <li><a href={`mailto:${SITE.contacto.email}`}><Icon name="mail" />{SITE.contacto.email}</a></li>
+        <li><a href={whatsappUrl()} rel="noopener" target="_blank"><Icon name="whatsapp" />WhatsApp {SITE.contacto.whatsappLabel}</a></li>
+      </ul>
+      <p class="pie-legal">© 2026 DENGO</p>
+    </footer>
+  </body>
+</html>
+
+<style>
+  .barra {
+    position: fixed; inset: 0 0 auto 0; z-index: 50;
+    display: flex; align-items: center; gap: 1.5rem;
+    padding: 0.9rem var(--gutter);
+    background: linear-gradient(180deg, rgba(8, 26, 36, 0.85) 0%, rgba(8, 26, 36, 0) 100%);
+  }
+  .marca img { height: 34px; width: auto; }
+  .logo-claro { display: none; }
+  .barra { transition: background-color 300ms; }
+  .barra { background: none; }
+  .barra--clara { background: none; }
+  .barra--fondo { background: rgba(6, 21, 32, 0.62); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); }
+  .barra--fondo.barra--clara { background: rgba(244, 241, 224, 0.72); }
+  .barra--clara .logo-oscuro { display: none; }
+  .barra--clara .logo-claro { display: block; }
+  .barra--clara nav a { color: #12303f; }
+  .barra--clara nav li:last-child a { border-color: rgba(18, 48, 63, 0.4); }
+  .barra--clara nav a:hover { color: #18485f; }
+  .barra--clara nav li:last-child a:hover { background: #18485f; border-color: #18485f; color: #fff8ea; }
+  nav { margin-left: auto; }
+  nav ul { display: flex; gap: 0.5rem; list-style: none; margin: 0; padding: 0; }
+  nav a {
+    display: block; font: 700 0.95rem/1 var(--f-titulo, sans-serif); font-variation-settings: 'wdth' 92; letter-spacing: 0.01em; text-decoration: none;
+    color: var(--cal); padding: 0.62em 0.8em; border-radius: 999px; border: 1px solid transparent; transition: color 200ms, border-color 200ms, background-color 200ms;
+  }
+  nav a:hover { color: #ffc46e; }
+  nav li:last-child a { border-color: rgba(244, 241, 224, 0.4); padding-inline: 1.05em; }
+  nav li:last-child a:hover { border-color: #ffc46e; background: rgba(233, 162, 75, 0.14); }
+  .barra-wa {
+    display: inline-flex; align-items: center; gap: 0.45rem; text-decoration: none; font-weight: 650; color: #fff;
+    padding: 0.55rem 0.95rem; border-radius: 999px; background: #1f7a4f; border: 0; box-shadow: 0 10px 24px -12px rgba(31, 122, 79, 0.9);
+  }
+  .barra-wa svg { width: 18px; height: 18px; }
+  .barra-wa:hover { background: #24835a; }
+  @media (max-width: 720px) {
+    .barra { gap: 0.6rem; padding-block: 0.7rem; }
+    .marca img { height: 26px; }
+    nav a { font-size: 0.85rem; padding: 0.6em 0.85em; }
+    nav li:not(:last-child) { display: none; }
+    .barra-wa span { display: none; }
+    .barra-wa { padding: 0.5rem; }
+  }
+
+  .pie {
+    display: grid; gap: 1.25rem; justify-items: start;
+    padding: 4rem var(--gutter) 3rem; background: var(--noche-hondo); border-top: 1px solid rgba(244, 241, 224, 0.08);
+    color: var(--texto-suave);
+  }
+  .pie img { height: 36px; width: auto; }
+  .pie ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 0.75rem 2rem; }
+  .pie a { display: inline-flex; align-items: center; gap: 0.5rem; color: var(--texto); text-decoration: none; }
+  .pie a:hover { color: var(--sodio); }
+  .pie svg { width: 18px; height: 18px; }
+  .pie-legal { font-size: 0.85rem; }
+</style>

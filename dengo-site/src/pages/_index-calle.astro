@@ -1,0 +1,163 @@
+---
+import Base from '../layouts/Base.astro'
+import StreetVideo from '../components/StreetVideo.astro'
+import Icon from '../components/Icon.astro'
+import { SITE, SOLUCIONES, PARADAS } from '../content/site'
+import { whatsappUrl } from '../lib/whatsapp'
+
+// after the night street comes the same street by day: each solution is a storefront, lime-washed in the colours
+// of the video's buildings, with its painted sign and the light on inside
+const lugarDe = (l: string | null) => PARADAS.find((p) => p.lugar === l)?.nombre ?? 'Cualquier negocio'
+const QUE_HACE: Record<string, string> = {
+  'punto-de-venta': 'Cobrar, cuadrar la caja y saber qué hay en bodega, en una tienda o en varias sucursales.',
+  'facturacion-fel': 'Facturas electrónicas certificadas ante la SAT desde la misma caja, también en contingencia.',
+  'paginas-web': 'Tu página con tu marca, tus promociones al día y cupones que se canjean en caja.',
+  'portales-de-pedidos': 'Tus clientes arman su pedido en un portal con tu marca y tú lo recibes en orden.',
+  restaurantes: 'Lo estamos construyendo. Si tienes un restaurante, cuéntanos cómo trabajas.',
+  colegios: 'Notas, tareas, clases y un chatbot de WhatsApp para que los papás sepan cómo van sus hijos.',
+  'a-la-medida': '¿Tu problema no está aquí? Lo construimos, y un analista con IA responde sobre tus datos.',
+}
+// wall (lime-wash) and sign board of each storefront, taken from the buildings in the video
+const FACHADA: Record<string, { pared: string; rotulo: string; letra: string }> = {
+  'punto-de-venta': { pared: '#7fa9c9', rotulo: '#f2c230', letra: '#1e4a8f' },
+  'facturacion-fel': { pared: '#ebe4cf', rotulo: '#fbfaf4', letra: '#10232e' },
+  'paginas-web': { pared: '#d98a66', rotulo: '#b3261e', letra: '#fff3d6' },
+  'portales-de-pedidos': { pared: '#d79aa6', rotulo: '#1e4a8f', letra: '#fff3d6' },
+  restaurantes: { pared: '#e6c06a', rotulo: '#b3261e', letra: '#f2c230' },
+  colegios: { pared: '#efece4', rotulo: '#1f5e3a', letra: '#f2c230' },
+  'a-la-medida': { pared: '#bfe0cf', rotulo: '#fbfaf4', letra: '#1f5e3a' },
+}
+const ALTOS = [0, 1.4, 0.6, 2, 0.3, 1.1, 0.8] // the roofs are not all at the same height
+---
+<Base>
+  <link slot="head" rel="preload" as="image" href="/calle/video/horizontal-medio/f0000.avif" type="image/avif" media="(orientation: landscape)" />
+
+  <StreetVideo />
+
+  <div class="plano" data-claro>
+    <section class="recorrido" id="soluciones" aria-labelledby="sol-titulo">
+      <h2 id="sol-titulo" class="pintado">Cada problema tiene <span>dirección</span></h2>
+      <p class="entrada">Somos un estudio guatemalteco de software. Ubicamos qué le cuesta tiempo o dinero a tu negocio y construimos el sistema exacto para resolverlo. Esta es la calle con lo que hacemos hoy.</p>
+
+      <ol class="cuadra">
+        {SOLUCIONES.map((s, i) => {
+          const f = FACHADA[s.slug] ?? FACHADA['a-la-medida']
+          return (
+            <li class="local" style={`--pared:${f.pared};--rotulo-fondo:${f.rotulo};--rotulo-letra:${f.letra};--alto:${ALTOS[i % ALTOS.length]}rem`}>
+              <a href={`/soluciones/${s.slug}`} class="local-enlace">
+                <span class="local-rotulo"><strong>{s.nombre}</strong></span>
+                <span class="local-vitrina">
+                  <small>{lugarDe(s.lugar)}</small>
+                  <span class="local-texto">{QUE_HACE[s.slug] ?? s.resumen}</span>
+                </span>
+                <span class="local-pie">
+                  <span class={`horario ${s.estado === 'disponible' ? 'horario--abierto' : 'horario--pronto'}`}>{s.estado === 'disponible' ? 'Disponible' : 'En desarrollo'}</span>
+                  <span class="ver">Ver <Icon name="arrow" /></span>
+                </span>
+              </a>
+            </li>
+          )
+        })}
+      </ol>
+      <div class="banqueta" aria-hidden="true"></div>
+    </section>
+
+    <section class="confian" aria-labelledby="confian-titulo">
+      <h2 id="confian-titulo" class="pintado pintado--chico">Confían en nosotros</h2>
+      <ul>
+        {SITE.clientes.map((c) => <li><img src={c.logo} alt={c.nombre} width="220" height="90" loading="lazy" /></li>)}
+      </ul>
+    </section>
+
+    <section class="cierre" aria-labelledby="cierre-titulo">
+      <h2 id="cierre-titulo" class="pintado">¿Cuál es tu <span>problema?</span></h2>
+      <p>Cuéntanos cómo trabaja tu negocio. Te respondemos con una propuesta a la medida.</p>
+      <div class="acciones">
+        <a class="rotulo" href="/cotizar">Cotiza tu solución <Icon name="arrow" /></a>
+        <a class="rotulo rotulo--wa" href={whatsappUrl('Hola DENGO, quiero cotizar una solución.')} rel="noopener" target="_blank"><Icon name="whatsapp" />{SITE.contacto.whatsappLabel}</a>
+      </div>
+    </section>
+  </div>
+</Base>
+
+<style>
+  /* the same street by day: the morning sky of the video's last frame fades into a lime-washed wall */
+  .plano {
+    position: relative; color: var(--tinta); font-family: var(--f-texto);
+    background:
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.35 0 0 0 0 0.3 0 0 0 0 0.2 0 0 0 0.09 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"),
+      linear-gradient(180deg, #a9c2d8 0, #d9e1df 14rem, var(--cal) 30rem, #efe9d4 100%);
+    padding: clamp(5rem, 11vw, 8.5rem) var(--gutter) clamp(4rem, 8vw, 6rem);
+  }
+  .plano ::selection { background: var(--rotulo); color: #fff8ec; }
+  .plano :focus-visible { outline-color: var(--rotulo-hondo); }
+  .plano > section { max-width: 76rem; margin-inline: auto; }
+
+  /* titles painted straight on the wall, like the signs on the street */
+  .pintado { font-size: clamp(2.8rem, 7.5vw, 6rem); color: var(--tinta); text-transform: uppercase; max-width: 14ch; }
+  .pintado span { color: var(--rotulo-hondo); }
+  .pintado--chico { font-size: clamp(1.8rem, 4vw, 2.6rem); max-width: none; }
+  .entrada { margin-top: 1.5rem; max-width: 38rem; font-size: 1.2rem; line-height: 1.55; color: var(--tinta-suave); }
+
+  /* the block: storefronts side by side, different heights, standing on one sidewalk */
+  .cuadra {
+    list-style: none; margin: clamp(3rem, 7vw, 4.5rem) 0 0; padding: 0;
+    display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0.4rem; /* the last row stretches: no empty lot at the end */
+  }
+  .local { display: flex; flex: 1 1 16.5rem; align-self: stretch; padding-top: var(--alto); }
+  .local-enlace {
+    position: relative; display: flex; flex-direction: column; gap: 1rem; width: 100%;
+    text-decoration: none; color: inherit;
+    background: var(--pared); padding: 1.4rem 1.1rem 0;
+    box-shadow: inset 0 6px 0 rgba(255, 255, 255, 0.25), 0 0 0 1px rgba(16, 35, 46, 0.1);
+  }
+  .local-enlace::before { /* the cornice on top of the wall */
+    content: ''; position: absolute; left: -0.3rem; right: -0.3rem; top: -0.55rem; height: 0.55rem;
+    background: var(--pared); filter: brightness(0.86); border-radius: 2px 2px 0 0;
+  }
+  .local-rotulo {
+    align-self: stretch; text-align: center; padding: 0.7rem 0.6rem 0.6rem;
+    background: var(--rotulo-fondo); color: var(--rotulo-letra);
+    border: 3px solid #0b0f12; border-radius: 3px; box-shadow: 0 8px 14px -8px rgba(0, 0, 0, 0.55);
+    transform: rotate(-0.6deg); transition: transform 260ms var(--ease-out);
+  }
+  .local:nth-child(even) .local-rotulo { transform: rotate(0.5deg); }
+  .local-rotulo strong { display: block; font: 400 clamp(1.45rem, 2.2vw, 1.8rem)/1 var(--f-rotulo); text-transform: uppercase; letter-spacing: 0.02em; }
+  .local-vitrina { /* the open shop: warm light inside */
+    flex: 1; display: grid; align-content: start; gap: 0.5rem;
+    background: linear-gradient(180deg, #fff6dc, #f6dfae); border: 6px solid #2a2622; border-bottom: 0;
+    padding: 1rem 1rem 1.2rem; box-shadow: inset 0 10px 18px -12px rgba(0, 0, 0, 0.5);
+    transition: filter 300ms var(--ease-out);
+  }
+  .local-vitrina small { font: 400 0.82rem/1 var(--f-rotulo); letter-spacing: 0.1em; text-transform: uppercase; color: var(--rotulo-hondo); }
+  .local-texto { font-size: 1.05rem; line-height: 1.5; }
+  .local-pie {
+    display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; flex-wrap: wrap;
+    margin: 0 -1.1rem; padding: 0.75rem 1.1rem 1rem; background: #2a2622; /* the doorstep, same as the window frame */
+  }
+  .local-pie .horario { background: #fbfaf4; }
+  .ver { display: inline-flex; align-items: center; gap: 0.35rem; font: 400 1rem/1 var(--f-rotulo); letter-spacing: 0.06em; text-transform: uppercase; color: #fff; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.5); }
+  .ver svg { width: 18px; height: 18px; transition: transform 220ms var(--ease-out); }
+  .local-enlace:hover .local-rotulo, .local-enlace:focus-visible .local-rotulo { transform: translateY(-3px) rotate(-1.2deg); }
+  .local-enlace:hover .local-vitrina, .local-enlace:focus-visible .local-vitrina { filter: brightness(1.06) saturate(1.1); }
+  .local-enlace:hover .ver svg { transform: translateX(4px); }
+
+  /* the sidewalk curb the block stands on */
+  .banqueta { height: 1.1rem; margin: 0 -0.4rem; background: #c9c2ad; border-bottom: 0.45rem solid #8f877a; border-radius: 0 0 3px 3px; }
+
+  .confian { margin-top: clamp(4.5rem, 10vw, 7rem); display: grid; gap: 1.5rem; justify-items: start; }
+  .confian ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 1rem; }
+  .confian li { background: #fffdf6; padding: 1rem 1.5rem; border: 3px solid #0b0f12; border-radius: 3px; box-shadow: 0 12px 22px -14px rgba(0, 0, 0, 0.5); }
+  .confian img { height: 70px; width: auto; }
+
+  .cierre { margin-top: clamp(4.5rem, 10vw, 7rem); display: grid; gap: 1.25rem; justify-items: start; }
+  .cierre p { font-size: 1.2rem; max-width: 36rem; color: var(--tinta-suave); }
+  .acciones { display: flex; flex-wrap: wrap; gap: 0.75rem; margin-top: 0.5rem; }
+
+  @media (max-width: 560px) {
+    .local { padding-top: 0.6rem; }
+    .cuadra { gap: 1rem; }
+    .local-enlace { padding-inline: 0.9rem; }
+    .local-pie { margin-inline: -0.9rem; padding-inline: 0.9rem; }
+  }
+</style>

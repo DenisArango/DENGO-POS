@@ -10,8 +10,9 @@ import { setStock } from '../services/inventory.service.js'
 
 const variationSchema = z.object({
   id: z.string().optional(),
-  name: z.string().min(1),
-  barcode: z.string().optional(),
+  // Mismos máximos que PRODUCT_VARIATIONS (NAME 500, BARCODE 50) y que el formulario
+  name: z.string().trim().min(1, 'La variación necesita nombre').max(500, 'El nombre de la variación admite hasta 500 caracteres'),
+  barcode: z.string().trim().max(50, 'El código SKU de la variación admite hasta 50 caracteres').optional(),
   conversionFactor: z.number().default(1),
   price: z.number().min(0),
   isDefault: z.boolean().default(false),
@@ -245,7 +246,7 @@ export default async function productRoutes(fastify: FastifyInstance) {
   // POST /api/products
   fastify.post('/', { preHandler: [fastify.authenticate, requirePermission('inventory.create')] }, async (request, reply) => {
     const body = productSchema.safeParse(request.body)
-    if (!body.success) return reply.status(400).send({ error: body.error.flatten() })
+    if (!body.success) return reply.status(400).send({ error: body.error.issues[0]?.message ?? "Datos del producto inválidos", details: body.error.flatten() })
     if (!hasPermission(request, 'inventory.editPrice')) {
       // A creator without price rights still creates the product — just at Q0, an admin fills in pricing after.
       body.data.basePrice = 0
@@ -359,7 +360,7 @@ export default async function productRoutes(fastify: FastifyInstance) {
   fastify.put('/:id', { preHandler: [fastify.authenticate, requirePermission('inventory.edit')] }, async (request, reply) => {
     const { id } = request.params as { id: string }
     const body = productSchema.partial().safeParse(request.body)
-    if (!body.success) return reply.status(400).send({ error: body.error.flatten() })
+    if (!body.success) return reply.status(400).send({ error: body.error.issues[0]?.message ?? "Datos del producto inválidos", details: body.error.flatten() })
     if (!hasPermission(request, 'inventory.editPrice')) {
       delete body.data.basePrice
       delete body.data.cost

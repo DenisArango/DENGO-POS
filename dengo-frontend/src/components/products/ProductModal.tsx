@@ -9,6 +9,10 @@ import { api } from '../../lib/api'
 import { compressImageDataUrl } from '../../lib/imageCompress'
 import { useAuthStore } from '../../store'
 
+/** Máximos de la variación (iguales a la base: PRODUCT_VARIATIONS.NAME y .BARCODE). */
+const VARIATION_NAME_MAX = 500
+const VARIATION_CODE_MAX = 50
+
 interface ProductModalProps {
   isOpen: boolean
   onClose: () => void
@@ -857,31 +861,72 @@ export default function ProductModal({
 
                   {/* Additional variations */}
                   {formData.variations.map((variation, index) => (
-                    <div key={index} className="bg-white border border-gray-200 p-4 rounded-lg">
-                      <div className="grid grid-cols-1 md:grid-cols-5 gap-3">
-                        <div>
-                          <label className="label text-xs">Nombre</label>
+                    <div key={index} className="bg-white border border-gray-200 p-4 rounded-lg space-y-3">
+                      {/* Nombre arriba, en su propia barra: los clientes usan nombres largos */}
+                      <div className="flex items-end gap-3">
+                        <div className="flex-1 min-w-0">
+                          <div className="flex items-baseline justify-between gap-2">
+                            <label className="label text-xs">Nombre de la variación</label>
+                            <span className={`text-xs tabular-nums ${variation.name.length >= VARIATION_NAME_MAX ? 'text-red-600 font-medium' : 'text-gray-400'}`}>
+                              {variation.name.length}/{VARIATION_NAME_MAX} caracteres
+                            </span>
+                          </div>
                           <input
                             type="text"
                             value={variation.name}
+                            maxLength={VARIATION_NAME_MAX}
                             onChange={(e) => {
                               const newVars = [...formData.variations]
                               newVars[index].name = e.target.value
                               // Compose the variation's code from the base SKU
                               // (SKU-NOMBRE) so it doesn't have to be typed by
                               // hand — only while the code is still empty, so
-                              // this never overwrites one already set.
+                              // this never overwrites one already set. Cut to
+                              // the code's max so a long name can't break the save.
                               if (!newVars[index].barcode.trim() && formData.sku.trim() && e.target.value.trim()) {
-                                newVars[index].barcode = `${formData.sku.trim()}-${e.target.value.trim().toUpperCase().replace(/\s+/g, '')}`
+                                newVars[index].barcode = `${formData.sku.trim()}-${e.target.value.trim().toUpperCase().replace(/\s+/g, '')}`.slice(0, VARIATION_CODE_MAX)
                               }
                               setFormData(prev => ({ ...prev, variations: newVars }))
                             }}
-                            className="input input-sm"
-                            placeholder="Ej: Caja"
+                            className="input input-sm w-full"
+                            placeholder="Ej: Caja de 24 unidades"
                           />
                         </div>
+                        <button
+                          onClick={() => {
+                            const newVars = formData.variations.filter((_, i) => i !== index)
+                            setFormData(prev => ({ ...prev, variations: newVars }))
+                          }}
+                          className="btn-outline btn-sm text-red-600 hover:bg-red-50 shrink-0"
+                          title="Quitar variación"
+                          aria-label="Quitar variación"
+                        >
+                          <Trash2 size={16} />
+                        </button>
+                      </div>
+
+                      {/* Abajo: código, conversión y precio */}
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                         <div>
-                          <label className="label text-xs" title="Cuántas unidades base se descuentan del inventario al vender 1 de esta presentación">Factor (unidades base que trae)</label>
+                          <label className="label text-xs">Código SKU</label>
+                          <input
+                            type="text"
+                            value={variation.barcode}
+                            maxLength={VARIATION_CODE_MAX}
+                            onChange={(e) => {
+                              const newVars = [...formData.variations]
+                              newVars[index].barcode = e.target.value
+                              setFormData(prev => ({ ...prev, variations: newVars }))
+                            }}
+                            className="input input-sm w-full"
+                            placeholder="SKU-NOMBRE"
+                          />
+                          <p className={`text-[11px] mt-1 tabular-nums ${variation.barcode.length >= VARIATION_CODE_MAX ? 'text-red-600 font-medium' : 'text-gray-400'}`}>
+                            Se compone del SKU · {variation.barcode.length}/{VARIATION_CODE_MAX} caracteres
+                          </p>
+                        </div>
+                        <div>
+                          <label className="label text-xs" title="Cuántas unidades base se descuentan del inventario al vender 1 de esta presentación">Conversión (unidades base que trae)</label>
                           <input
                             type="text"
                             inputMode="decimal"
@@ -895,9 +940,14 @@ export default function ProductModal({
                               setFormData(prev => ({ ...prev, variations: newVars }))
                             })}
                             onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur() }}
-                            className="input input-sm"
+                            className="input input-sm w-full"
                             placeholder="24"
                           />
+                          {variation.conversionFactor > 0 && (
+                            <p className="text-[11px] text-gray-400 mt-1">
+                              1 = {variation.conversionFactor} {formData.baseUnit}
+                            </p>
+                          )}
                         </div>
                         <div>
                           <label className="label text-xs">Precio</label>
@@ -913,42 +963,12 @@ export default function ProductModal({
                               setFormData(prev => ({ ...prev, variations: newVars }))
                             })}
                             onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur() }}
-                            className="input input-sm disabled:bg-gray-50 disabled:text-gray-400"
+                            className="input input-sm w-full disabled:bg-gray-50 disabled:text-gray-400"
                             placeholder="0.00"
                             disabled={!canEditPrice}
                           />
                         </div>
-                        <div>
-                          <label className="label text-xs">Código (se compone del SKU)</label>
-                          <input
-                            type="text"
-                            value={variation.barcode}
-                            onChange={(e) => {
-                              const newVars = [...formData.variations]
-                              newVars[index].barcode = e.target.value
-                              setFormData(prev => ({ ...prev, variations: newVars }))
-                            }}
-                            className="input input-sm"
-                            placeholder="SKU-NOMBRE"
-                          />
-                        </div>
-                        <div className="flex items-end">
-                          <button
-                            onClick={() => {
-                              const newVars = formData.variations.filter((_, i) => i !== index)
-                              setFormData(prev => ({ ...prev, variations: newVars }))
-                            }}
-                            className="btn-outline btn-sm text-red-600 hover:bg-red-50"
-                          >
-                            <Trash2 size={16} />
-                          </button>
-                        </div>
                       </div>
-                      {variation.conversionFactor > 0 && (
-                        <p className="text-xs text-gray-500 mt-2">
-                          1 {variation.name} = {variation.conversionFactor} {formData.baseUnit}
-                        </p>
-                      )}
                     </div>
                   ))}
                 </div>

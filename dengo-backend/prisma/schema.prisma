@@ -306,7 +306,8 @@ model Product {
 model ProductVariation {
   id               String   @id @default(cuid()) @map("ID") @db.VarChar(36)
   productId        String   @map("PRODUCT_ID") @db.VarChar(36)
-  name             String   @map("NAME") @db.VarChar(100)
+  /// Hasta 500: los clientes usan nombres largos de presentación (ProductModal muestra el máximo)
+  name             String   @map("NAME") @db.VarChar(500)
   barcode          String?  @map("BARCODE") @db.VarChar(50)
   conversionFactor Decimal  @default(1) @map("CONVERSION_FACTOR") @db.Decimal(18, 4)
   price            Decimal  @map("PRICE") @db.Decimal(18, 2)

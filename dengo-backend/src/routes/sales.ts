@@ -666,18 +666,24 @@ export default async function salesRoutes(fastify: FastifyInstance) {
       // Move the sale to another register session (cashier rang it up on the
       // wrong till). Must be one of GET /:id/register-options.
       cashRegisterId: z.string().optional(),
+      // Change who the sale was made to (see customerChange below).
+      customerId: z.string().min(1).optional(),
     }).safeParse(request.body)
     if (!body.success) return reply.status(400).send({ error: body.error.flatten() })
 
     const existing = await prisma.sale.findUnique({
       where: { id },
-      include: { items: { include: { variation: { select: { conversionFactor: true } } } }, creditPayments: true },
+      include: {
+        items: { include: { variation: { select: { conversionFactor: true } } } },
+        creditPayments: true,
+        customer: { select: { id: true, name: true, nit: true } },
+      },
     })
     if (!existing) return reply.status(404).send({ error: 'Venta no encontrada' })
     if (existing.isVoided) return reply.status(400).send({ error: 'No se puede editar una venta anulada' })
     if (!canAccessBranch(request, existing.branchId)) return reply.status(403).send({ error: 'Acceso denegado' })
 
-    const { items: newItems, cashRegisterId: requestedRegisterId, ...simpleFields } = body.data
+    const { items: newItems, cashRegisterId: requestedRegisterId, customerId: requestedCustomerId, ...simpleFields } = body.data
 
     // Fixing a sale rung up on the wrong till: allowed only while both tills
     // are still open (before the day's close), and only to a till of the same
@@ -726,17 +732,69 @@ export default async function salesRoutes(fastify: FastifyInstance) {
     const newPaymentMethod = body.data.paymentMethod ?? existing.paymentMethod
     const newSaleType = newPaymentMethod === 'CREDIT' ? 'CREDIT' : 'CASH'
     const creditConversion = newSaleType !== existing.saleType
+    const amountForCreditAdjustment = body.data.total ?? Number(existing.total)
+
+    // Cambiar el cliente de la venta (se cobró a nombre de otro). Lo que
+    // conlleva: una venta a crédito pasa su saldo del cliente anterior al
+    // nuevo (con el mismo control de crédito que al vender); una factura ya
+    // certificada no se toca (es un documento SAT a nombre del comprador:
+    // nota de crédito o anular y rehacer); y el comprador de una factura aún
+    // no certificada pasa al nuevo cliente, salvo que se haya escrito otro NIT
+    // a mano al vender.
+    const customerChange = requestedCustomerId && requestedCustomerId !== existing.customerId
+      ? requestedCustomerId : null
+    const newCustomer = customerChange
+      ? await prisma.customer.findUnique({
+          where: { id: customerChange },
+          select: { id: true, name: true, nit: true, isActive: true, creditEnabled: true, creditLimitEnabled: true, creditLimit: true, creditUsed: true },
+        })
+      : null
+    if (customerChange) {
+      if (!newCustomer || !newCustomer.isActive) {
+        return reply.status(400).send({ error: 'Ese cliente no existe o está inactivo — elige otro.' })
+      }
+      if (existing.felStatus === 'CERTIFIED' && existing.felVoidStatus !== 'VOIDED') {
+        return reply.status(400).send({ error: `Esta venta tiene factura certificada a nombre de ${existing.buyerName ?? existing.customer?.name ?? 'otro cliente'}: no se puede cambiar el cliente. Anula la venta (se anula la factura) y hazla de nuevo a nombre del cliente correcto.` })
+      }
+      if (existing.felStatus === 'PENDING') {
+        return reply.status(400).send({ error: 'La factura de esta venta se está certificando ahora mismo — espera a que termine y vuelve a intentar.' })
+      }
+      if ((existing.saleType === 'CREDIT' || newSaleType === 'CREDIT') && existing.creditPayments.length > 0) {
+        return reply.status(400).send({
+          error: `Esta venta a crédito ya tiene abonos de ${existing.customer?.name ?? 'su cliente'} — no se puede pasar a otro cliente desde aquí. Contacta a un administrador.`,
+        })
+      }
+      if (newSaleType === 'CREDIT') {
+        if (!newCustomer.creditEnabled) {
+          return reply.status(400).send({ error: `${newCustomer.name} no tiene crédito habilitado — habilítalo en Clientes o cambia el método de pago.` })
+        }
+        if (newCustomer.creditLimitEnabled) {
+          const available = Number(newCustomer.creditLimit) - Number(newCustomer.creditUsed)
+          if (amountForCreditAdjustment > available) {
+            return reply.status(400).send({ error: `Crédito insuficiente para ${newCustomer.name}: disponible Q${available.toFixed(2)}, venta Q${amountForCreditAdjustment.toFixed(2)}` })
+          }
+        }
+      }
+    }
+    const finalCustomerId = customerChange ?? existing.customerId
+
     if (creditConversion) {
       if (existing.creditPayments.length > 0) {
         return reply.status(400).send({
           error: 'Esta venta ya tiene abonos registrados — no se puede cambiar entre crédito y pagado desde aquí. Contacta a un administrador.',
         })
       }
-      if (newSaleType === 'CREDIT' && !existing.customerId) {
+      if (newSaleType === 'CREDIT' && !finalCustomerId) {
         return reply.status(400).send({ error: 'Esta venta no tiene cliente asociado — no se puede marcar como crédito sin uno.' })
       }
     }
-    const amountForCreditAdjustment = body.data.total ?? Number(existing.total)
+
+    // Comprador de la factura: sigue al cliente, salvo que al vender se haya
+    // escrito otro NIT/nombre a mano (ese se respeta).
+    const buyerFollowsCustomer = !existing.buyerNit || existing.buyerNit === existing.customer?.nit
+    const buyerChange = customerChange && newCustomer && existing.requiresInvoice && buyerFollowsCustomer
+      ? { buyerNit: looksLikeRealNit(newCustomer.nit ?? undefined) ? newCustomer.nit : null, buyerName: newCustomer.name }
+      : null
 
     // updateStock opens its own prisma.$transaction internally — calling it inside another
     // transaction causes nested transactions on SQL Server → deadlock. Run inventory updates
@@ -784,6 +842,8 @@ export default async function salesRoutes(fastify: FastifyInstance) {
         data: {
           ...simpleFields,
           ...(registerChange ? { cashRegisterId: registerChange } : {}),
+          ...(customerChange ? { customerId: customerChange } : {}),
+          ...(buyerChange ?? {}),
           ...(creditConversion ? {
             saleType: newSaleType,
             isPaid: newSaleType === 'CASH',
@@ -791,7 +851,22 @@ export default async function salesRoutes(fastify: FastifyInstance) {
           } : {}),
         },
       })
-      if (creditConversion && existing.customerId) {
+      if (customerChange) {
+        // El saldo de una venta a crédito es su total: sale del cliente
+        // anterior y entra al nuevo (con el total nuevo si también se editó).
+        if (existing.saleType === 'CREDIT' && existing.customerId) {
+          await tx.customer.update({
+            where: { id: existing.customerId },
+            data: { creditUsed: { decrement: Number(existing.total) } },
+          })
+        }
+        if (newSaleType === 'CREDIT') {
+          await tx.customer.update({
+            where: { id: customerChange },
+            data: { creditUsed: { increment: amountForCreditAdjustment } },
+          })
+        }
+      } else if (creditConversion && existing.customerId) {
         await tx.customer.update({
           where: { id: existing.customerId },
           data: { creditUsed: { [newSaleType === 'CREDIT' ? 'increment' : 'decrement']: amountForCreditAdjustment } },
@@ -821,8 +896,17 @@ export default async function salesRoutes(fastify: FastifyInstance) {
     const updated = await prisma.sale.findUnique({ where: { id }, include: saleInclude })
     await log({
       userId: request.user.id, action: 'UPDATE', entity: 'Sale', entityId: id,
-      ...(registerChange ? { oldValues: { cashRegisterId: existing.cashRegisterId } } : {}),
-      newValues: { total: body.data.total, ...(registerChange ? { cashRegisterId: registerChange } : {}) },
+      ...(registerChange || customerChange ? {
+        oldValues: {
+          ...(registerChange ? { cashRegisterId: existing.cashRegisterId } : {}),
+          ...(customerChange ? { customerId: existing.customerId, customer: existing.customer?.name ?? null } : {}),
+        },
+      } : {}),
+      newValues: {
+        total: body.data.total,
+        ...(registerChange ? { cashRegisterId: registerChange } : {}),
+        ...(customerChange ? { customerId: customerChange, customer: newCustomer?.name ?? null } : {}),
+      },
     })
     return reply.send(await enrichSale(updated))
   })

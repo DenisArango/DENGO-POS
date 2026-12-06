@@ -22,7 +22,7 @@ const wait = async (jobId: string) => {
 
 if ((await call(`/api/clients/${name}`)).status === 404) {
   const body = {
-    displayName: 'Librería Prueba Avances', domain: 'https://www.libreriapruebaavances.com',
+    displayName: name.replace(/([a-z])([A-Z])/g, '$1 $2'), domain: `https://www.${name.toLowerCase()}.com`,
     contact: { name: 'Prueba', phone: '5555 0000', email: 'prueba@avances.gt' },
     admin: { name: 'Admin Prueba', email: 'admin@avances.gt' },
     branches: [{ name: 'Tienda', code }],

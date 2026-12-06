@@ -32,6 +32,9 @@ interface BatchMeta {
   lastRun?: { dry: boolean; ok: boolean; at: string; summary?: unknown }
 }
 
+/** Backend scripts load src/config.ts, which requires the client's JWT_SECRET (on the server the shared backend has no .env of its own). */
+const scriptEnv = (env: Record<string, string>) => ({ DATABASE_URL: env.DATABASE_URL ?? '', JWT_SECRET: env.JWT_SECRET ?? '', NODE_ENV: 'production' })
+
 const ZIP_LIMITS = { perFile: 25 * 1024 * 1024, total: 600 * 1024 * 1024, files: 8000 }
 
 /**
@@ -194,7 +197,7 @@ export async function migrationRoutes(app: FastifyInstance, { config }: { config
           let resumen: any = null
           let inCreds = false
           const res = await ctx.sh('npx', args, {
-            cwd: backend, env: { DATABASE_URL: r.env.DATABASE_URL!, NODE_ENV: 'production' },
+            cwd: backend, env: scriptEnv(r.env),
             // temporary passwords and the machine summary never reach the saved log
             filter: (l) => {
               if (l.startsWith('@@RESUMEN ')) { try { resumen = JSON.parse(l.slice(10)) } catch { /* ignore */ } return null }
@@ -218,7 +221,7 @@ export async function migrationRoutes(app: FastifyInstance, { config }: { config
         run: async (ctx: any) => {
           let resumen: any = null
           const res = await ctx.sh('npx', ['tsx', 'scripts/import-phppos-sales.ts', `--sql=${join(dir, meta.files.sql!)}`, `--branch=${meta.branch}`, ...(dry ? ['--dry-run'] : [])], {
-            cwd: backend, env: { DATABASE_URL: r.env.DATABASE_URL!, NODE_ENV: 'production' },
+            cwd: backend, env: scriptEnv(r.env),
             filter: (l: string) => {
               if (l.startsWith('@@RESUMEN ')) { try { resumen = JSON.parse(l.slice(10)) } catch { /* ignore */ } return null }
               return l

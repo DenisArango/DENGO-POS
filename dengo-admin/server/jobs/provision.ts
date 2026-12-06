@@ -71,6 +71,8 @@ export function provisionSteps(c: Config, input: ProvisionInput): Step[] {
   const backend = join(c.appDir, 'dengo-backend')
   const d = (ctx: StepCtx) => ctx.data as {
     name: string; db: string; domain: string; apiPort: number; webPort: number | null; dir: string; url: string; password: string; caddyPending: boolean
+    /** the client's own JWT_SECRET: backend scripts load src/config.ts, which requires it */
+    jwt?: string
   }
 
   return [
@@ -106,6 +108,7 @@ export function provisionSteps(c: Config, input: ProvisionInput): Step[] {
         const jwt = hex(32)
         const lic = hex(24)
         ctx.secret(jwt); ctx.secret(lic)
+        x.jwt = jwt
         const text = renderEnv([
           [`# ${input.displayName} — creado por dengo-admin el ${new Date().toISOString().slice(0, 10)}`, {
             NODE_ENV: 'production', PORT: String(x.apiPort), HOST: '127.0.0.1', LOG_LEVEL: 'warn',
@@ -138,7 +141,7 @@ export function provisionSteps(c: Config, input: ProvisionInput): Step[] {
         const r = await ctx.sh('npx', ['tsx', 'src/seed.ts'], {
           cwd: backend,
           env: {
-            DATABASE_URL: d(ctx).url,
+            DATABASE_URL: d(ctx).url, JWT_SECRET: d(ctx).jwt ?? '',
             SEED_ADMIN_EMAIL: input.admin.email, SEED_ADMIN_NAME: input.admin.name, SEED_ADMIN_PASSWORD: password,
             SEED_BRANCH_NAME: first.name, SEED_BRANCH_CODE: first.code.toUpperCase(),
             SEED_LICENSE_POS: String(input.modules.pos), SEED_LICENSE_MAESTROS: String(input.modules.maestros),

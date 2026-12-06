@@ -9,6 +9,7 @@ import { services } from '../lib/services.js'
 import { readClient } from '../lib/registry.js'
 import { withClientDb } from '../lib/clientdb.js'
 import { buildTemplate, validateTemplate } from '../../../dengo-backend/scripts/plantilla-spec.js'
+import { parseDump, isPhppos, convertPhppos } from '../../../dengo-backend/scripts/phppos.js'
 import { backupClient } from '../jobs/ops.js'
 import type { Step } from '../jobs/engine.js'
 
@@ -20,11 +21,13 @@ export const batchStamp = () =>
 
 interface BatchMeta {
   batch: string
-  format: 'dengo' | 'loyverse'
+  format: 'dengo' | 'loyverse' | 'avances'
   files: Record<string, string>
   images: number
   imageNotes?: string[]
   branch?: string
+  /** avances: what the backup holds (shown before importing) */
+  stats?: Record<string, number | string>
   createdAt: string
   lastRun?: { dry: boolean; ok: boolean; at: string; summary?: unknown }
 }
@@ -79,12 +82,18 @@ export async function migrationRoutes(app: FastifyInstance, { config }: { config
     const meta: BatchMeta = { batch, format: 'dengo', files: {}, images: 0, createdAt: new Date().toISOString() }
     for await (const part of req.parts()) {
       if (part.type === 'field') {
-        if (part.fieldname === 'format' && (part.value === 'loyverse' || part.value === 'dengo')) meta.format = part.value
+        if (part.fieldname === 'format' && (part.value === 'loyverse' || part.value === 'dengo' || part.value === 'avances')) meta.format = part.value
         if (part.fieldname === 'branch') meta.branch = String(part.value).trim().slice(0, 150)
         continue
       }
       const buf = await part.toBuffer()
       const ext = extname(part.filename).toLowerCase()
+      if (part.fieldname === 'sql') {
+        if (ext !== '.sql') return reply.status(400).send({ error: 'El respaldo de Avances es un archivo .sql' })
+        await writeFile(join(dir, 'respaldo.sql'), buf)
+        meta.files.sql = 'respaldo.sql'
+        continue
+      }
       if (part.fieldname === 'images') {
         if (ext !== '.zip') return reply.status(400).send({ error: 'Las fotos van en un archivo .zip' })
         const x = extractImages(buf, join(dir, 'fotos'))
@@ -104,6 +113,32 @@ export async function migrationRoutes(app: FastifyInstance, { config }: { config
       meta.files[key] = fname
     }
     if (meta.format === 'dengo' && !meta.files.plantilla) return reply.status(400).send({ error: 'Falta el archivo de la plantilla' })
+    if (meta.format === 'avances') {
+      if (!meta.files.sql) return reply.status(400).send({ error: 'Falta el respaldo .sql de Avances' })
+      const code = (meta.branch ?? '').toUpperCase()
+      if (!/^[A-Z0-9_-]{1,20}$/.test(code)) return reply.status(400).send({ error: 'Escribe el código de la sucursal (letras y números, sin espacios; ej. JYM)' })
+      meta.branch = code
+      // Avances = PHP Point of Sale: its backup becomes the DENGO template + the delivery notes,
+      // and its sales history is loaded after the catalogue (import-phppos-sales.ts).
+      let conv
+      try {
+        const dump = parseDump(await readFile(join(dir, 'respaldo.sql')))
+        if (!isPhppos(dump)) return reply.status(400).send({ error: 'No parece un respaldo de Avances (PHP Point of Sale): no trae tablas phppos_' })
+        conv = convertPhppos(dump, { branch: code, sourceName: basename(String(meta.files.sql)) })
+      } catch (e: any) {
+        return reply.status(400).send({ error: `No se pudo leer el respaldo: ${e.message}` })
+      }
+      await writeFile(join(dir, 'plantilla.xlsx'), conv.xlsx)
+      await writeFile(join(dir, 'notas-migracion.md'), conv.notes)
+      if (conv.logo) await writeFile(join(dir, 'logo.png'), conv.logo)
+      if (conv.files.length) {
+        await mkdir(join(dir, 'archivos'), { recursive: true })
+        for (const f of conv.files) await writeFile(join(dir, 'archivos', f.name), f.data)
+      }
+      meta.files.plantilla = 'plantilla.xlsx'
+      meta.files.notas = 'notas-migracion.md'
+      meta.stats = conv.stats
+    }
     if (meta.format === 'loyverse') {
       if (!Object.keys(meta.files).length) return reply.status(400).send({ error: 'Sube al menos un archivo de Loyverse' })
       if ((meta.files.items || meta.files.employees) && !meta.branch) return reply.status(400).send({ error: 'Loyverse necesita el nombre de la sucursal de estos archivos' })
@@ -111,7 +146,7 @@ export async function migrationRoutes(app: FastifyInstance, { config }: { config
     }
     await writeFile(join(dir, 'lote.json'), JSON.stringify(meta, null, 2))
     let validation = null
-    if (meta.format === 'dengo') {
+    if (meta.format === 'dengo' || meta.format === 'avances') {
       const branches = await branchesOf(r.env.DATABASE_URL!).catch(() => [])
       const { data: _d, ...v } = validateTemplate(await readFile(join(dir, meta.files.plantilla!)), { branchCodes: branches.map(b => b.code), branchNames: branches.map(b => b.name) })
       validation = v
@@ -144,7 +179,7 @@ export async function migrationRoutes(app: FastifyInstance, { config }: { config
     const backend = join(config.appDir, 'dengo-backend')
     const hasImages = meta.images > 0 && existsSync(join(dir, 'fotos'))
 
-    const args = meta.format === 'dengo'
+    const args = meta.format !== 'loyverse'
       ? ['tsx', 'scripts/import-plantilla.ts', `--file=${join(dir, meta.files.plantilla!)}`, ...(hasImages ? [`--images=${join(dir, 'fotos')}`] : [])]
       : ['tsx', 'scripts/import-loyverse.ts', ...(meta.branch ? [`--branch=${meta.branch}`] : []),
         ...LOYVERSE_FIELDS.filter(f => meta.files[f]).map(f => `--${f}=${join(dir, meta.files[f]!)}`)]
@@ -177,6 +212,26 @@ export async function migrationRoutes(app: FastifyInstance, { config }: { config
           if (res.code !== 0) throw new Error('La importación falló (revisa el log)')
         },
       },
+      // Avances: the sales history goes after the catalogue, linked to its products by SKU.
+      ...(meta.format === 'avances' && meta.files.sql ? [{
+        id: 'history', title: dry ? 'Revisar el historial de ventas' : 'Cargar el historial de ventas',
+        run: async (ctx: any) => {
+          let resumen: any = null
+          const res = await ctx.sh('npx', ['tsx', 'scripts/import-phppos-sales.ts', `--sql=${join(dir, meta.files.sql!)}`, `--branch=${meta.branch}`, ...(dry ? ['--dry-run'] : [])], {
+            cwd: backend, env: { DATABASE_URL: r.env.DATABASE_URL!, NODE_ENV: 'production' },
+            filter: (l: string) => {
+              if (l.startsWith('@@RESUMEN ')) { try { resumen = JSON.parse(l.slice(10)) } catch { /* ignore */ } return null }
+              return l
+            },
+          })
+          if (resumen?.summary) {
+            ctx.result.summary = { ...(ctx.result.summary ?? {}), ...resumen.summary }
+            meta.lastRun = { dry, ok: res.code === 0, at: new Date().toISOString(), summary: ctx.result.summary }
+            await writeFile(metaPath, JSON.stringify(meta, null, 2))
+          }
+          if (res.code !== 0) throw new Error('El historial de ventas no se pudo cargar (revisa el log)')
+        },
+      } as Step] : []),
     ]
     try {
       const j = jobs.start({ kind: dry ? 'migration-dry' : 'migration', title: `${dry ? 'Revisar' : 'Importar'} datos de ${r.file.displayName}`, client: r.file.name, steps })
@@ -184,6 +239,17 @@ export async function migrationRoutes(app: FastifyInstance, { config }: { config
     } catch (e: any) {
       return reply.status(e.statusCode ?? 500).send({ error: e.message })
     }
+  })
+
+  // The delivery notes of an Avances batch: what was corrected and what the client must review.
+  app.get<{ Params: { name: string; batch: string } }>('/api/clients/:name/migrations/:batch/notas', async (req, reply) => {
+    const r = await readClient(config, req.params.name)
+    if (!r || !BATCH_RE.test(req.params.batch)) return reply.status(404).send({ error: 'No existe' })
+    const p = join(r.dir, 'migracion', req.params.batch, 'notas-migracion.md')
+    if (!existsSync(p)) return reply.status(404).send({ error: 'Este lote no tiene notas de migración' })
+    reply.header('content-type', 'text/markdown; charset=utf-8')
+      .header('content-disposition', `attachment; filename="Notas-migracion-${r.file.name}-${req.params.batch}.md"`)
+    return reply.send(await readFile(p, 'utf8'))
   })
 
   app.get<{ Params: { name: string; batch: string } }>('/api/clients/:name/migrations/:batch', async (req, reply) => {

@@ -82,7 +82,8 @@ cd ~/dengo/app/dengo-admin && npm install && npm run build && pm2 restart dengo-
 
 - **Plantilla DENGO** (se descarga desde el panel): hojas Sucursales, Categorias, Productos, Inventario, Clientes, Proveedores y Empleados, más fotos en un `.zip` nombradas por SKU o código de barras. La definición está en `dengo-backend/scripts/plantilla-spec.ts`, y el importador en `dengo-backend/scripts/import-plantilla.ts`.
 - **Loyverse**: los archivos de exportación tal cual, un lote por sucursal.
-- **Avances Guatemala u otro sistema**: trae su exportación a una sesión con Claude y se convierte a la plantilla DENGO.
+- **Avances Guatemala** (PHP Point of Sale): el respaldo `.sql` que se descarga en su administración, tal cual, más el código de la sucursal. El panel lo convierte a la plantilla DENGO (`dengo-backend/scripts/phppos.ts`), deja las **notas de migración** para el documento de entrega (qué se corrigió solo y qué debe revisar el cliente) y, después del catálogo, carga el **historial de ventas** (`import-phppos-sales.ts`): con su fecha y su costo, sin caja, sin factura y sin tocar el inventario; las ventas al crédito entran pagadas porque lo pendiente ya llega como saldo migrado. A mano: `scripts/convert-phppos.ts`.
+- **Otro sistema**: trae su exportación a una sesión con Claude y se convierte a la plantilla DENGO.
 
 Siempre se revisa primero (dry-run). La importación real hace un respaldo antes y nunca duplica: repetirla solo actualiza las cantidades de inventario.
 

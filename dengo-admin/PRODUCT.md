@@ -22,7 +22,7 @@ Hacer sin terminal todo lo que hoy se hace a mano en el servidor para un cliente
 - Cada cliente tiene su dominio propio: POS en `pos.<dominio>`, página en `<dominio>`.
 - Facturación electrónica solo con Digifact; usuario y clave de API únicos de Denis; folios y plazos se asignan en el portal de Digifact.
 - Una sola API key de Anthropic; por cliente se controla encendido y límite mensual.
-- El sistema de origen más común de los clientes nuevos es Avances Guatemala; sus exportaciones se convierten a la plantilla DENGO en una sesión con Claude, no en el panel.
+- El sistema de origen más común de los clientes nuevos es Avances Guatemala (PHP Point of Sale); su respaldo .sql se sube tal cual en el panel, que lo convierte, deja las notas de migración para la entrega y carga también el historial de ventas.
 - Suspender a un cliente deja el sistema arriba mostrando «Servicio suspendido».
 
 ## Capabilities and Constraints

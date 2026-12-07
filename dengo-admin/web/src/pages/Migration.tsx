@@ -75,6 +75,11 @@ export default function Migration() {
   const [zip, setZip] = useState<File | null>(null)
   const [loy, setLoy] = useState<Record<string, File | null>>({})
   const [branch, setBranch] = useState('')
+  const branches = usePoll<{ branches: { code: string; name: string }[] }>(`/api/clients/${name}/branches`, 0)
+  const [newBranch, setNewBranch] = useState(false)
+  const realBranches = branches.data?.branches ?? []
+  // Avances goes into one of the client's branches; the main (oldest) one by default
+  const avBranch = newBranch ? branch.trim().toUpperCase() : (branch || realBranches[0]?.code || '')
   const [busy, setBusy] = useState(false)
   const [current, setCurrent] = useState<{ batch: string; validation: Validation | null; meta?: { images: number; imageNotes?: string[]; format?: string; stats?: Stats } } | null>(null)
   const [job, setJob] = useState<string | null>(null)
@@ -83,7 +88,7 @@ export default function Migration() {
     const fd = new FormData()
     fd.append('format', format)
     if (format === 'dengo') { if (file) fd.append('file', file); if (zip) fd.append('images', zip) }
-    else if (format === 'avances') { fd.append('branch', branch); if (sql) fd.append('sql', sql) }
+    else if (format === 'avances') { fd.append('branch', avBranch); if (newBranch) fd.append('newBranch', 'true'); if (sql) fd.append('sql', sql) }
     else { if (branch) fd.append('branch', branch); for (const [k, f] of Object.entries(loy)) if (f) fd.append(k, f) }
     setBusy(true); setJob(null)
     try {
@@ -99,7 +104,7 @@ export default function Migration() {
 
   const v = current?.validation
   const grouped = v ? Object.entries(v.errors.reduce<Record<string, Issue[]>>((a, e) => ((a[e.sheet] ??= []).push(e), a), {})) : []
-  const ready = format === 'dengo' ? !!file : format === 'avances' ? !!sql && /^[A-Za-z0-9_-]{1,20}$/.test(branch.trim()) : Object.values(loy).some(Boolean)
+  const ready = format === 'dengo' ? !!file : format === 'avances' ? !!sql && /^[A-Za-z0-9_-]{1,20}$/.test(avBranch) : Object.values(loy).some(Boolean)
 
   return (
     <div className="mx-auto max-w-[1300px]">
@@ -134,7 +139,17 @@ export default function Migration() {
             ) : format === 'avances' ? (
               <motion.div key="a" initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} className="grid gap-4 md:grid-cols-2">
                 <div className="space-y-3">
-                  <Field label="Código de la sucursal" hint="Corto y sin espacios (ej. JYM). También es el prefijo de los SKU"><input className="input uppercase" value={branch} onChange={e => setBranch(e.target.value.toUpperCase())} placeholder="JYM" maxLength={20} /></Field>
+                  <Field label="Sucursal donde se carga" hint="Las existencias y el historial de ventas quedan en esta sucursal">
+                    {newBranch
+                      ? <input className="input uppercase" value={branch} onChange={e => setBranch(e.target.value.toUpperCase())} placeholder="Código de la sucursal nueva (ej. Z10)" maxLength={20} />
+                      : <select className="input" value={avBranch} onChange={e => setBranch(e.target.value)}>
+                          {realBranches.map(b => <option key={b.code} value={b.code}>{b.name} ({b.code})</option>)}
+                        </select>}
+                  </Field>
+                  <label className="flex items-center gap-2 text-[12px] text-ink-600">
+                    <input type="checkbox" checked={newBranch} onChange={e => { setNewBranch(e.target.checked); setBranch('') }} />
+                    Sucursal nueva (el respaldo es de otra tienda del cliente)
+                  </label>
                   <p className="text-[12px] leading-relaxed text-ink-500">Se convierte solo a la plantilla DENGO: productos, existencias, clientes con saldo, proveedores y el historial de ventas. Las correcciones quedan en las notas de migración.</p>
                 </div>
                 <Drop label="Respaldo de Avances (.sql)" accept=".sql" file={sql} onFile={setSql} icon={Database} hint="El que se descarga en su administración" />

@@ -73,7 +73,14 @@ export async function migrationRoutes(app: FastifyInstance, { config }: { config
     return reply.send(buildTemplate())
   })
 
-  const branchesOf = async (url: string) => withClientDb(url, async db => (await db.query('SELECT "CODE" code, "NAME" name FROM "BRANCHES"')).rows as { code: string; name: string }[])
+  const branchesOf = async (url: string) => withClientDb(url, async db => (await db.query('SELECT "CODE" code, "NAME" name FROM "BRANCHES" ORDER BY "CREATED_AT"')).rows as { code: string; name: string }[])
+
+  // The client's real branches (its database, not cliente.json): an import goes into one of them.
+  app.get<{ Params: { name: string } }>('/api/clients/:name/branches', async (req, reply) => {
+    const r = await readClient(config, req.params.name)
+    if (!r) return reply.status(404).send({ error: 'No existe ese cliente' })
+    try { return { branches: await branchesOf(r.env.DATABASE_URL!) } } catch (e: any) { return reply.status(502).send({ error: `No se pudo leer la base del cliente: ${e.message}` }) }
+  })
 
   // Upload: plantilla DENGO (file + optional images zip) or the Loyverse exports.
   app.post<{ Params: { name: string } }>('/api/clients/:name/migrations', async (req, reply) => {
@@ -83,10 +90,12 @@ export async function migrationRoutes(app: FastifyInstance, { config }: { config
     const dir = join(r.dir, 'migracion', batch)
     await mkdir(join(dir, 'fotos'), { recursive: true })
     const meta: BatchMeta = { batch, format: 'dengo', files: {}, images: 0, createdAt: new Date().toISOString() }
+    let newBranch = false
     for await (const part of req.parts()) {
       if (part.type === 'field') {
         if (part.fieldname === 'format' && (part.value === 'loyverse' || part.value === 'dengo' || part.value === 'avances')) meta.format = part.value
         if (part.fieldname === 'branch') meta.branch = String(part.value).trim().slice(0, 150)
+        if (part.fieldname === 'newBranch') newBranch = part.value === 'true'
         continue
       }
       const buf = await part.toBuffer()
@@ -121,6 +130,12 @@ export async function migrationRoutes(app: FastifyInstance, { config }: { config
       const code = (meta.branch ?? '').toUpperCase()
       if (!/^[A-Z0-9_-]{1,20}$/.test(code)) return reply.status(400).send({ error: 'Escribe el código de la sucursal (letras y números, sin espacios; ej. JYM)' })
       meta.branch = code
+      // Import into a branch the client already has, unless a new one was asked for explicitly:
+      // a typo here used to create a second branch holding all the stock and sales.
+      const existing = await branchesOf(r.env.DATABASE_URL!).catch(() => null)
+      if (existing && !newBranch && !existing.some(b => b.code.toUpperCase() === code)) {
+        return reply.status(400).send({ error: `El cliente no tiene la sucursal ${code}. Elige una de las suyas (${existing.map(b => b.code).join(', ') || 'ninguna'}) o marca «Sucursal nueva».` })
+      }
       // Avances = PHP Point of Sale: its backup becomes the DENGO template + the delivery notes,
       // and its sales history is loaded after the catalogue (import-phppos-sales.ts).
       let conv

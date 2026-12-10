@@ -8,6 +8,7 @@ import {
 } from 'lucide-react'
 import { api, ApiError } from '../lib/api'
 import { Tile, IconBadge, Field, Toggle, Spinner, type Tone } from '../components/ui'
+import { FrasesPicker, frasesForType, type DocType } from '../components/Frases'
 
 interface Form {
   displayName: string; domain: string; contact: { name: string; phone: string; email: string }; notes: string
@@ -285,10 +286,10 @@ export default function NewClient() {
                         <Field label="NIT del emisor" error={errors.nit}><input className="input font-mono" value={f.fel.nit} onChange={e => set('fel', { ...f.fel, nit: e.target.value })} placeholder="1234567-8" /></Field>
                         <Field label="Usuario de Digifact" hint="Vacío = el del panel"><input className="input font-mono" autoComplete="off" value={f.fel.user} onChange={e => set('fel', { ...f.fel, user: e.target.value })} /></Field>
                         <Field label="Contraseña de Digifact"><input className="input font-mono" type="password" autoComplete="new-password" value={f.fel.password} onChange={e => set('fel', { ...f.fel, password: e.target.value })} /></Field>
-                        <Field label="Frases del RTU" hint="tipo:escenario, separadas por coma" error={errors.frases}><input className="input font-mono" value={f.fel.frases} onChange={e => set('fel', { ...f.fel, frases: e.target.value })} /></Field>
+                        <div className="md:row-span-3"><span className="mb-1.5 block text-[13px] font-semibold text-ink-800">Frases del RTU</span><FrasesPicker docType={f.fel.docType} value={f.fel.frases} onChange={v => set('fel', { ...f.fel, frases: v })} />{errors.frases && <span className="mt-1 block text-[12px] font-medium text-rose-600">{errors.frases}</span>}</div>
                         <Field label="Establecimiento SAT" error={errors.establishment}><input className="input font-mono" value={f.fel.establishment} onChange={e => set('fel', { ...f.fel, establishment: e.target.value })} /></Field>
                         <Field label="Tipo de contribuyente">
-                          <select className="input" value={f.fel.docType} onChange={e => set('fel', { ...f.fel, docType: e.target.value as 'FACT' | 'FPEQ' })}>
+                          <select className="input" value={f.fel.docType} onChange={e => { const t = e.target.value as DocType; set('fel', { ...f.fel, docType: t, frases: frasesForType(t, f.fel.frases) }) }}>
                             <option value="FACT">General (IVA 12 %)</option><option value="FPEQ">Pequeño contribuyente</option>
                           </select>
                         </Field>

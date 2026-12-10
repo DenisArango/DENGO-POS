@@ -12,6 +12,7 @@ import { usePoll } from '../lib/usePoll'
 import { money, bytes, duration, since, dayLabel, dateTime, plural } from '../lib/format'
 import { Tile, IconBadge, StatusPill, CountUp, Bars, Meter, Toggle, Field, Spinner, ConfirmButton, Skeleton, CopyButton } from '../components/ui'
 import JobView from '../components/JobView'
+import { FrasesPicker, frasesForType, type DocType } from '../components/Frases'
 
 function Stat({ icon: Icon, label, value }: { icon: typeof Cpu; label: string; value: string }) {
   return (
@@ -266,10 +267,19 @@ function FelTile({ c, onSaved }: { c: ClientDetail; onSaved: (jobId: string) => 
     // empty = the first emisor (the main one)
     branches: c.fel.branches.map(b => ({ ...b, felNit: b.felNit ?? '', felEstablishmentCode: b.felEstablishmentCode ?? '' })),
   })
-  const [f, setF] = useState(init)
-  const [enabled, setEnabled] = useState(c.fel.provider === 'digifact')
+  const [f, setFState] = useState(init)
+  const [enabled, setEnabledState] = useState(c.fel.provider === 'digifact')
   const [busy, setBusy] = useState(false)
-  useEffect(() => { setF(init()); setEnabled(c.fel.provider === 'digifact') }, [c.fel]) // eslint-disable-line react-hooks/exhaustive-deps
+  // The page re-reads the client every 20 s: only take the server's data when it really
+  // changed (e.g. after saving), and never over what is being typed.
+  const [dirty, setDirty] = useState(false)
+  const setF: typeof setFState = (v) => { setDirty(true); setFState(v) }
+  const setEnabled = (v: boolean) => { setDirty(true); setEnabledState(v) }
+  const serverKey = JSON.stringify(c.fel)
+  useEffect(() => {
+    if (dirty) return
+    setFState(init()); setEnabledState(c.fel.provider === 'digifact')
+  }, [serverKey]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const setEm = (i: number, p: Partial<Emisor>) => setF(s => ({ ...s, emisores: s.emisores.map((e, k) => (k === i ? { ...e, ...p } : e)) }))
   const removeEm = (i: number) => setF(s => {
@@ -297,6 +307,7 @@ function FelTile({ c, onSaved }: { c: ClientDetail; onSaved: (jobId: string) => 
           : f.branches.map(b => ({ id: b.id, felNit: cleanNit(b.felNit) && cleanNit(b.felNit) !== mainNit ? cleanNit(b.felNit) : null, felEstablishmentCode: b.felEstablishmentCode.trim() || null })),
       } : null
       const { jobId } = await startJob(`/api/clients/${c.name}/fel`, { enabled, fel }, 'PATCH')
+      setDirty(false)
       onSaved(jobId); toast.success('FEL guardado; reiniciando el cliente')
     } catch (e) { toast.error((e as Error).message) } finally { setBusy(false) }
   }
@@ -337,13 +348,16 @@ function FelTile({ c, onSaved }: { c: ClientDetail; onSaved: (jobId: string) => 
       <div className="space-y-3">
         {f.emisores.map((e, i) => (
           <div key={i} className="rounded-2xl bg-ice/60 p-4 ring-1 ring-ink-900/[0.05]">
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_1fr_1.6fr_.8fr_.7fr]">
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_1fr_1.6fr_.9fr]">
               <Field label={i === 0 ? 'NIT principal' : `NIT ${i + 1}`}><input className="input font-mono" value={e.nit} onChange={ev => setEm(i, { nit: ev.target.value, check: null })} placeholder="1234567-8" /></Field>
               <Field label="Usuario Digifact"><input className="input font-mono" autoComplete="off" value={e.user} onChange={ev => setEm(i, { user: ev.target.value, check: null })} /></Field>
               <Field label="Contraseña"><input className="input font-mono" type="password" autoComplete="new-password" value={e.password} placeholder={e.hasPassword ? 'guardada' : ''} onChange={ev => setEm(i, { password: ev.target.value, check: null })} /></Field>
               <Field label="Nombre en la SAT" hint={e.sellerName ? undefined : 'Vacío = se consulta por NIT'}><input className="input" value={e.sellerName ?? ''} onChange={ev => setEm(i, { sellerName: ev.target.value })} /></Field>
-              <Field label="Tipo"><select className="input" value={e.docType} onChange={ev => setEm(i, { docType: ev.target.value as 'FACT' | 'FPEQ', frases: ev.target.value === 'FPEQ' && e.frases === '1:1' ? '3:1' : ev.target.value === 'FACT' && e.frases === '3:1' ? '1:1' : e.frases })}><option value="FACT">General</option><option value="FPEQ">Pequeño</option></select></Field>
-              <Field label="Frases"><input className="input font-mono" value={e.frases} onChange={ev => setEm(i, { frases: ev.target.value })} /></Field>
+              <Field label="Régimen"><select className="input" value={e.docType} onChange={ev => { const t = ev.target.value as DocType; setEm(i, { docType: t, frases: frasesForType(t, e.frases) }) }}><option value="FACT">General (IVA 12 %)</option><option value="FPEQ">Pequeño contribuyente</option></select></Field>
+            </div>
+            <div className="mt-3 max-w-xl">
+              <span className="mb-1.5 block text-[13px] font-semibold text-ink-800">Frases (salen en el RTU de este NIT)</span>
+              <FrasesPicker docType={e.docType} value={e.frases} onChange={v => setEm(i, { frases: v })} />
             </div>
             <div className="mt-3 flex flex-wrap items-center gap-3">
               <button type="button" className="btn-soft" disabled={e.checking || !e.nit || !e.user || (!e.password && !e.hasPassword)} onClick={() => void check(i)}>

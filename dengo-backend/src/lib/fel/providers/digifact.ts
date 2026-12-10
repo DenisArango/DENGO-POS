@@ -17,10 +17,10 @@
 // The PDF is not a public link: Digifact returns it as a file, so the link we
 // store is our own signed one (doc-link.ts), served by GET /api/fel/doc/:uuid.pdf.
 
-import { randomUUID } from 'node:crypto'
 import type { CertifyResult, DteDocument, DteLine, FelContext, FelProvider, TaxIdLookup, VoidResult } from '../types.js'
 import { isSmallTaxpayerType, type FelConfig } from '../config.js'
 import { felDocPdfPath } from '../doc-link.js'
+import { satPersonName } from '../sat-rules.js'
 
 class Unreachable extends Error {}
 class TimedOut extends Error {}
@@ -119,7 +119,7 @@ export function digifactProvider(cfg: FelConfig): FelProvider {
     const r = await call('GET', `/Shared?${q({ COUNTRY: 'GT', TAXID: taxId12, DATA1: 'SHARED_GETINFONITcom', DATA2: `NIT|${nit}`, USERNAME: dg.user })}`)
     const first = Array.isArray(r.json?.RESPONSE) ? r.json.RESPONSE[0] : null
     if (!first?.NOMBRE) return null
-    return { name: String(first.NOMBRE), address: first.Direccion ?? undefined, city: first.MUNICIPIO ?? undefined, state: first.DEPARTAMENTO ?? undefined }
+    return { name: satPersonName(String(first.NOMBRE)), address: first.Direccion ?? undefined, city: first.MUNICIPIO ?? undefined, state: first.DEPARTAMENTO ?? undefined }
   }
 
   async function sellerName(): Promise<string> {
@@ -156,7 +156,11 @@ export function digifactProvider(cfg: FelConfig): FelProvider {
       }
       if (r.status >= 500 && !r.json) return { ok: false, errors: [`Digifact respondió ${r.status}`], retryable: true }
       if (r.status === 401 || r.status === 403) return { ok: false, errors: [`Digifact rechazó las credenciales (${r.status})`], retryable: false }
-      return parseCertify(r.json, r.text)
+      const res = parseCertify(r.json, r.text)
+      // VALIDAR_REFERENCIA_INTERNA: a resend of a document that was certified (e.g. after a
+      // timeout) is rejected with the first one's UUID — that one is our DTE.
+      const first = res.ok ? null : res.errors.join(' ').match(/registrado bajo el UUID ([0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12})/i)?.[1]
+      return first ? this.get(first.toUpperCase(), ctx) : res
     },
 
     async void(uuid: string, reason: string): Promise<VoidResult> {
@@ -286,15 +290,16 @@ export function toDigifactBody(
   }
 
   const info = [
-    { Name: 'REFERENCIA_INTERNA', Data: null, Value: doc.externalId },
     ...doc.customFields.map(c => ({ Name: c.name.toUpperCase().replace(/[^A-Z0-9_]/g, '_'), Data: null, Value: c.value })),
     ...(doc.memo && !parent ? [{ Name: 'OBSERVACIONES', Data: null, Value: doc.memo }] : []),
   ]
+  // The adenda Code is Digifact's REFERENCIA_INTERNA. With VALIDAR it rejects a
+  // second DTE with the same reference, so a resend can't certify a sale twice.
   const additional: any[] = [{
-    Code: randomUUID().toUpperCase(),
+    Code: doc.externalId,
     Type: 'ADENDA',
     AditionalData: { Data: [{ Name: 'INFORMACION_ADICIONAL', Info: info }] },
-    AditionalInfo: [{ Name: 'VALIDAR_REFERENCIA_INTERNA', Data: null, Value: 'NO_VALIDAR' }],
+    AditionalInfo: [{ Name: 'VALIDAR_REFERENCIA_INTERNA', Data: null, Value: 'VALIDAR' }],
   }]
   if (parent) {
     additional.push({

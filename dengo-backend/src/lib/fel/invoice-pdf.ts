@@ -8,7 +8,7 @@ import PDFDocument from 'pdfkit'
 import QRCode from 'qrcode'
 import sharp from 'sharp'
 import type { DteModel } from './dte-xml.js'
-import { amountInWords, certifiedQrUrl, DTE_TYPE_NAMES, phraseText } from './sat-rules.js'
+import { amountInWords, certifiedQrUrl, DTE_TYPE_NAMES, phraseText, satPersonName } from './sat-rules.js'
 
 export interface InvoiceBranding {
   /** data: URL or base64 image (any format sharp reads). */
@@ -74,6 +74,12 @@ function fullAddress(a: DteModel['emisor']['address']): string {
 }
 
 export async function renderInvoicePdf(dte: DteModel, brand: InvoiceBranding, opts: InvoiceRenderOptions): Promise<Buffer> {
+  // Documents certified with the registry's raw "AP1,AP2,,NOM1,NOM2" names.
+  dte = {
+    ...dte,
+    emisor: { ...dte.emisor, name: dte.emisor.name && satPersonName(dte.emisor.name) },
+    receptor: { ...dte.receptor, name: dte.receptor.name && satPersonName(dte.receptor.name) },
+  }
   const color = validColor(brand.color)
   const soft = tint(color, 0.9)
   const logo = await logoPng(brand.logo)

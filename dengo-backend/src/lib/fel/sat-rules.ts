@@ -115,3 +115,16 @@ export function amountInWords(amount: number, currency = 'GTQ'): string {
   const words = integerWords(int).replace(/UNO$/, 'UN')
   return `${words} ${word} CON ${String(dec).padStart(2, '0')}/100`
 }
+
+/**
+ * The SAT registry gives individuals' names as "APELLIDO1,APELLIDO2,APELLIDO_CASADA,NOMBRE1,NOMBRE2"
+ * (e.g. "CONTRERAS,MELGAR,,FERNANDO,JOSÉ"). Shown as "CONTRERAS MELGAR, FERNANDO JOSÉ",
+ * the way the SAT prints it. Company names pass through unchanged.
+ */
+export function satPersonName(name: string): string {
+  const parts = name.split(',')
+  if (parts.length !== 5) return name
+  const join = (xs: string[]) => xs.map(s => s.trim()).filter(Boolean).join(' ')
+  const surnames = join(parts.slice(0, 3)), names = join(parts.slice(3))
+  return surnames && names ? `${surnames}, ${names}` : surnames || names
+}

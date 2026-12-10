@@ -8,7 +8,7 @@
 //    automatically; a timeout is left FAILED with a note to check FELplex first.
 
 import { prisma } from '../prisma.js'
-import { felConfig, type FelConfig } from './config.js'
+import { felConfig, emisorConfig, isSmallTaxpayerType, type FelConfig } from './config.js'
 import { buildDteForSale, DteBuildError, type BuildOptions, type BuildSaleInput } from './build.js'
 import { felplexProvider } from './providers/felplex.js'
 import { digifactProvider } from './providers/digifact.js'
@@ -25,6 +25,7 @@ export function getProvider(cfg: FelConfig = felConfig()): FelProvider | null {
 }
 
 export interface FelBranch {
+  felNit?: string | null
   felEntityId?: string | null
   felEstablishmentCode?: string | null
   name?: string | null
@@ -46,7 +47,26 @@ export function contextFor(branch: FelBranch, cfg: FelConfig = felConfig()): Fel
   return entityId ? { entityId } : null
 }
 
-export const felBranchSelect = { name: true, city: true, address: true, felEntityId: true, felEstablishmentCode: true } as const
+export const felBranchSelect = { name: true, city: true, address: true, felNit: true, felEntityId: true, felEstablishmentCode: true } as const
+
+export type ResolvedFel =
+  | { ok: true; cfg: FelConfig; provider: FelProvider; ctx: FelContext; issuerNit: string | null }
+  | { ok: false; error: string }
+
+/**
+ * Who sends a branch's documents: the emisor's config (Branch.felNit, or the NIT
+ * that issued the original document), its provider and the establishment.
+ */
+export function resolveFel(branch: FelBranch, base: FelConfig = felConfig(), issuerNit?: string | null): ResolvedFel {
+  const nit = issuerNit || branch.felNit || null
+  const cfg = emisorConfig(base, nit)
+  if (!cfg) return { ok: false, error: `La sucursal ${branch.name ?? ''} factura con el NIT ${nit}, pero el servidor no tiene usuario de Digifact para ese NIT (panel → FEL → emisores)` }
+  const provider = getProvider(cfg)
+  if (!provider) return { ok: false, error: 'FEL_PROVIDER no está configurado' }
+  const ctx = contextFor(branch, cfg)
+  if (!ctx) return { ok: false, error: `La sucursal ${branch.name ?? ''} no tiene empresa de FELplex (Branch.felEntityId ni FELPLEX_ENTITY_ID)` }
+  return { ok: true, cfg, provider, ctx, issuerNit: cfg.provider === 'digifact' ? cfg.digifact.nit : null }
+}
 
 const saleForDte = {
   customer: { select: { nit: true, name: true, email: true, address: true } },
@@ -130,9 +150,8 @@ const errText = (errors: string[]) => errors.join(' · ').slice(0, 500)
  * happened, a FEL problem only changes felStatus/felError.
  */
 export async function certifySale(saleId: string, opts: { manual?: boolean } = {}): Promise<CertifyOutcome> {
-  const cfg = felConfig()
-  const provider = getProvider(cfg)
-  if (!provider) return { status: 'SKIPPED', error: 'FEL_PROVIDER no está configurado' }
+  const base = felConfig()
+  if (!getProvider(base)) return { status: 'SKIPPED', error: 'FEL_PROVIDER no está configurado' }
 
   // Claim: only one sender at a time, never re-send a certified one.
   const staleBefore = new Date(Date.now() - 90_000)
@@ -152,12 +171,13 @@ export async function certifySale(saleId: string, opts: { manual?: boolean } = {
 
   const sale = await prisma.sale.findUnique({ where: { id: saleId }, include: saleForDte })
   if (!sale) return { status: 'SKIPPED' }
-  const ctx = contextFor(sale.branch, cfg)
-  if (!ctx) {
-    const error = `La sucursal ${sale.branch.name} no tiene empresa de FELplex (Branch.felEntityId ni FELPLEX_ENTITY_ID)`
-    await prisma.sale.update({ where: { id: saleId }, data: { felStatus: 'FAILED', felError: error } })
-    return { status: 'FAILED', error }
+  // A retry goes out under the NIT it was first attempted with (its contingency number belongs to it).
+  const fel = resolveFel(sale.branch, base, sale.felIssuerNit)
+  if (!fel.ok) {
+    await prisma.sale.update({ where: { id: saleId }, data: { felStatus: 'FAILED', felError: fel.error.slice(0, 500) } })
+    return { status: 'FAILED', error: fel.error }
   }
+  const { cfg, provider, ctx } = fel
 
   // A contingency document keeps the emission date printed on it. Any other
   // invoice generated days after the sale is issued today: the SAT rejects
@@ -184,7 +204,7 @@ export async function certifySale(saleId: string, opts: { manual?: boolean } = {
 
   const res = await provider.certify(doc, ctx)
   if (res.ok) {
-    await prisma.sale.update({ where: { id: saleId }, data: { ...felFields(res, provider), felDocType: doc.type, felIssuedAt: issuedAt } })
+    await prisma.sale.update({ where: { id: saleId }, data: { ...felFields(res, provider), felDocType: doc.type, felIssuedAt: issuedAt, felIssuerNit: fel.issuerNit } })
     await saveDteXml(res.uuid, res.xml)
     kickRetry()
     return { status: 'CERTIFIED' }
@@ -204,23 +224,21 @@ export async function certifySale(saleId: string, opts: { manual?: boolean } = {
       ? ` — En contingencia (No. de acceso ${accessNumber}); se reintenta sola hasta el ${gtDate(contingencyDeadline(issuedAt))}.`
       : ''
   const error = errText(res.errors) + note
-  await prisma.sale.update({ where: { id: saleId }, data: { felStatus: status, felError: error.slice(0, 500), felDocType: doc.type } })
+  await prisma.sale.update({ where: { id: saleId }, data: { felStatus: status, felError: error.slice(0, 500), felDocType: doc.type, ...(accessNumber ? { felIssuerNit: fel.issuerNit } : {}) } })
   return { status, error }
 }
 
 /** Annul the DTE of a voided sale. The SAT allows it until the end of the month after issue. */
 export async function voidSaleFel(saleId: string, reason: string): Promise<{ ok: boolean; error?: string }> {
-  const sale = await prisma.sale.findUnique({ where: { id: saleId }, select: { felStatus: true, felUuid: true, felVoidStatus: true, branch: { select: felBranchSelect } } })
+  const sale = await prisma.sale.findUnique({ where: { id: saleId }, select: { felStatus: true, felUuid: true, felVoidStatus: true, felIssuerNit: true, branch: { select: felBranchSelect } } })
   if (!sale || sale.felStatus !== 'CERTIFIED' || !sale.felUuid || sale.felVoidStatus === 'VOIDED') return { ok: true }
-  const cfg = felConfig()
-  const provider = getProvider(cfg)
-  const ctx = contextFor(sale.branch, cfg)
-  if (!provider || !ctx) {
-    const error = 'FEL no está configurado: anula el documento directamente en el portal del certificador'
-    await prisma.sale.update({ where: { id: saleId }, data: { felVoidStatus: 'FAILED', felVoidError: error } })
+  const fel = resolveFel(sale.branch, felConfig(), sale.felIssuerNit)
+  if (!fel.ok) {
+    const error = `${fel.error}. Anula el documento directamente en el portal del certificador`
+    await prisma.sale.update({ where: { id: saleId }, data: { felVoidStatus: 'FAILED', felVoidError: error.slice(0, 500) } })
     return { ok: false, error }
   }
-  const res = await provider.void(sale.felUuid, reason || 'Anulación de venta', ctx)
+  const res = await fel.provider.void(sale.felUuid, reason || 'Anulación de venta', fel.ctx)
   await prisma.sale.update({
     where: { id: saleId },
     data: res.ok
@@ -232,23 +250,21 @@ export async function voidSaleFel(saleId: string, reason: string): Promise<{ ok:
 
 /** Re-read a certified document (e.g. to pick up the PDF link). */
 export async function refreshSaleFel(saleId: string): Promise<{ ok: boolean; error?: string }> {
-  const sale = await prisma.sale.findUnique({ where: { id: saleId }, select: { felUuid: true, branch: { select: felBranchSelect } } })
-  const cfg = felConfig()
-  const provider = getProvider(cfg)
-  const ctx = sale ? contextFor(sale.branch, cfg) : null
-  if (!sale?.felUuid || !provider || !ctx) return { ok: false, error: 'La venta no tiene documento certificado' }
-  const res = await provider.get(sale.felUuid, ctx)
+  const sale = await prisma.sale.findUnique({ where: { id: saleId }, select: { felUuid: true, felIssuerNit: true, branch: { select: felBranchSelect } } })
+  if (!sale?.felUuid) return { ok: false, error: 'La venta no tiene documento certificado' }
+  const fel = resolveFel(sale.branch, felConfig(), sale.felIssuerNit)
+  if (!fel.ok) return { ok: false, error: fel.error }
+  const res = await fel.provider.get(sale.felUuid, fel.ctx)
   if (!res.ok) return { ok: false, error: errText(res.errors) }
-  await prisma.sale.update({ where: { id: saleId }, data: felFields(res, provider) })
+  await prisma.sale.update({ where: { id: saleId }, data: { ...felFields(res, fel.provider), felIssuerNit: fel.issuerNit } })
   return { ok: true }
 }
 
 // ── Credit notes (NCRE) ─────────────────────────────────────────────────────
 
 export async function certifyCreditNote(creditNoteId: string, opts: { manual?: boolean } = {}): Promise<CertifyOutcome> {
-  const cfg = felConfig()
-  const provider = getProvider(cfg)
-  if (!provider) return { status: 'SKIPPED', error: 'FEL_PROVIDER no está configurado' }
+  const base = felConfig()
+  if (!getProvider(base)) return { status: 'SKIPPED', error: 'FEL_PROVIDER no está configurado' }
   const staleBefore = new Date(Date.now() - 90_000)
   const claimed = await prisma.creditNote.updateMany({
     where: {
@@ -268,9 +284,17 @@ export async function certifyCreditNote(creditNoteId: string, opts: { manual?: b
   })
   if (!note) return { status: 'SKIPPED' }
   const sale = note.sale
-  const ctx = contextFor(sale.branch, cfg)
-  if (!sale.felUuid || !ctx) {
-    const error = !sale.felUuid ? 'La factura original no tiene documento certificado' : 'La sucursal no tiene empresa de FELplex'
+  // The note goes out under the NIT that issued the factura it corrects.
+  const fel = resolveFel(sale.branch, base, sale.felIssuerNit)
+  if (!sale.felUuid || !fel.ok) {
+    const error = !sale.felUuid ? 'La factura original no tiene documento certificado' : (fel as { error: string }).error
+    await prisma.creditNote.update({ where: { id: creditNoteId }, data: { felStatus: 'FAILED', felError: error.slice(0, 500) } })
+    return { status: 'FAILED', error }
+  }
+  const { cfg, provider, ctx } = fel
+  // SAT «Reglas y validaciones» 2.5.1: only the régimen general may issue NCRE.
+  if (isSmallTaxpayerType(cfg.docType)) {
+    const error = 'El pequeño contribuyente no puede emitir notas de crédito (regla de la SAT). Para devolver el dinero, anula la factura y emite una nueva si hace falta.'
     await prisma.creditNote.update({ where: { id: creditNoteId }, data: { felStatus: 'FAILED', felError: error } })
     return { status: 'FAILED', error }
   }

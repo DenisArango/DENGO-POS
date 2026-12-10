@@ -15,7 +15,7 @@ interface Form {
   branches: { name: string; code: string }[]
   modules: { pos: boolean; maestros: boolean; page: boolean; fel: boolean; ai: boolean }
   aiMonthlyLimit: number | null
-  fel: { nit: string; frases: string; docType: 'FACT' | 'FPEQ'; establishment: string; env: 'test' | 'production'; sellerName: string; allowCf: boolean; sendEmail: boolean }
+  fel: { nit: string; user: string; password: string; frases: string; docType: 'FACT' | 'FPEQ'; establishment: string; env: 'test' | 'production'; sellerName: string; allowCf: boolean; sendEmail: boolean }
   web: boolean; applyCaddy: boolean
 }
 
@@ -25,7 +25,7 @@ const EMPTY: Form = {
   branches: [{ name: 'Tienda Central', code: 'CENTRAL' }],
   modules: { pos: true, maestros: false, page: false, fel: false, ai: true },
   aiMonthlyLimit: 100,
-  fel: { nit: '', frases: '1:1', docType: 'FACT', establishment: '1', env: 'test', sellerName: '', allowCf: false, sendEmail: false },
+  fel: { nit: '', user: '', password: '', frases: '1:1', docType: 'FACT', establishment: '1', env: 'test', sellerName: '', allowCf: false, sendEmail: false },
   web: false, applyCaddy: true,
 }
 
@@ -277,12 +277,14 @@ export default function NewClient() {
                   <div className="space-y-5">
                     <div className={`flex items-center gap-4 rounded-2xl p-4 ${f.modules.fel ? 'bg-white shadow-tile ring-1 ring-ink-900/[0.06]' : 'bg-ice/60'}`}>
                       <IconBadge icon={Receipt} tone="emerald" />
-                      <div className="flex-1"><p className="text-[15px] font-semibold">Factura electrónica con Digifact</p><p className="text-[13px] text-ink-500">Usa tu usuario de Digifact; los folios y el plazo se asignan en su portal.</p></div>
+                      <div className="flex-1"><p className="text-[15px] font-semibold">Factura electrónica con Digifact</p><p className="text-[13px] text-ink-500">Cada NIT tiene su propio usuario de Digifact. Si las sucursales están a nombre de distintas personas, los otros NIT se agregan después en la ficha del cliente.</p></div>
                       <Toggle label="FEL" checked={f.modules.fel} onChange={v => set('modules', { ...f.modules, fel: v })} />
                     </div>
                     {f.modules.fel ? (
                       <div className="grid gap-5 md:grid-cols-3">
                         <Field label="NIT del emisor" error={errors.nit}><input className="input font-mono" value={f.fel.nit} onChange={e => set('fel', { ...f.fel, nit: e.target.value })} placeholder="1234567-8" /></Field>
+                        <Field label="Usuario de Digifact" hint="Vacío = el del panel"><input className="input font-mono" autoComplete="off" value={f.fel.user} onChange={e => set('fel', { ...f.fel, user: e.target.value })} /></Field>
+                        <Field label="Contraseña de Digifact"><input className="input font-mono" type="password" autoComplete="new-password" value={f.fel.password} onChange={e => set('fel', { ...f.fel, password: e.target.value })} /></Field>
                         <Field label="Frases del RTU" hint="tipo:escenario, separadas por coma" error={errors.frases}><input className="input font-mono" value={f.fel.frases} onChange={e => set('fel', { ...f.fel, frases: e.target.value })} /></Field>
                         <Field label="Establecimiento SAT" error={errors.establishment}><input className="input font-mono" value={f.fel.establishment} onChange={e => set('fel', { ...f.fel, establishment: e.target.value })} /></Field>
                         <Field label="Tipo de contribuyente">
@@ -300,7 +302,7 @@ export default function NewClient() {
                         <label className="flex items-center gap-3 text-[14px] text-ink-800"><Toggle label="Correo" checked={f.fel.sendEmail} onChange={v => set('fel', { ...f.fel, sendEmail: v })} />Enviar PDF al correo del cliente</label>
                       </div>
                     ) : <p className="text-[14px] text-ink-500">Sin FEL: el POS no muestra «Generar factura». Se puede activar después desde la ficha.</p>}
-                    {f.modules.fel && defaults && !defaults.hasDigifact && <p className="text-[12px] text-amber-700">El panel no tiene DIGIFACT_USER/PASSWORD: ponlos en su .env antes de facturar.</p>}
+                    {f.modules.fel && defaults && !defaults.hasDigifact && !f.fel.user && <p className="text-[12px] text-amber-700">El panel no tiene DIGIFACT_USER/PASSWORD: ponlos en su .env antes de facturar.</p>}
                   </div>
                 )}
 

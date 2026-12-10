@@ -41,9 +41,15 @@ export interface Client {
   health: { ok: boolean; uptime?: number; ms?: number }
   metrics: Metrics | null; metricsError: string | null
 }
+export interface FelEmisor { nit: string; user: string; password: string; hasPassword: boolean; sellerName?: string; docType: 'FACT' | 'FPEQ'; frases: string; establishment?: string }
 export interface ClientDetail extends Client {
   env: Record<string, string>
-  fel: { provider: string; nit: string; frases: string; docType: 'FACT' | 'FPEQ'; establishment: string; env: 'test' | 'production'; sellerName: string; allowCf: boolean; sendEmail: boolean }
+  fel: {
+    provider: string; env: 'test' | 'production'; allowCf: boolean; sendEmail: boolean
+    emisores: FelEmisor[]
+    branches: { id: string; name: string; code: string; active: boolean; felNit: string | null; felEstablishmentCode: string | null }[]
+    branchesError: string | null
+  }
   dns: { host: string; ok: boolean; addresses: string[] }[]
 }
 export type StepStatus = 'pending' | 'running' | 'ok' | 'failed' | 'skipped' | 'undone' | 'warning'

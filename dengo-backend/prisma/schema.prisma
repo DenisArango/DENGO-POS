@@ -88,6 +88,9 @@ model Branch {
   // FELPLEX_ENTITY_ID from the environment (single-establishment businesses).
   felEntityId                String?  @map("FEL_ENTITY_ID") @db.VarChar(60)
   felEstablishmentCode       String?  @map("FEL_ESTABLISHMENT_CODE") @db.VarChar(10) // código de establecimiento en la SAT (referencia)
+  // FEL with Digifact: NIT of the emisor this branch invoices as (family businesses register
+  // each branch under a different person). Null = DIGIFACT_NIT, the main emisor of the .env.
+  felNit                     String?  @map("FEL_NIT") @db.VarChar(20)
   // Our own printable invoice (lib/fel/invoice-pdf.ts): accent colour and a
   // free footer line, on top of the logo/company fields above.
   invoiceColor               String?  @map("INVOICE_COLOR") @db.VarChar(9)
@@ -694,6 +697,9 @@ model Sale {
   // Emission date sent in the DTE. Fixed once set: a document printed in
   // contingency keeps the moment it was handed to the customer.
   felIssuedAt              DateTime? @map("FEL_ISSUED_AT")
+  // NIT of the emisor that certified the DTE: annulments and credit notes go out under it
+  // even if the branch is later moved to another NIT.
+  felIssuerNit             String?   @map("FEL_ISSUER_NIT") @db.VarChar(20)
   // Contingency (SAT "Reglas y validaciones FEL" 4.1): the certifier could not
   // be reached when the sale was made, so the customer got a "Documento en
   // contingencia" with this random 9-digit Número de Acceso, sent along when

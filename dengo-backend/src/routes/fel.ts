@@ -9,9 +9,9 @@ import { requirePermission } from '../lib/permissions.js'
 import { canAccessBranch } from '../lib/branch-scope.js'
 import { log } from '../services/audit.service.js'
 import { updateStock } from '../services/inventory.service.js'
-import { felConfig, felConfigSummary } from '../lib/fel/config.js'
+import { felConfig, felConfigSummary, emisorConfig } from '../lib/fel/config.js'
 import { buildDteForSale, DteBuildError, saleLineNets, type BuildSaleInput } from '../lib/fel/build.js'
-import { certifySale, certifyCreditNote, refreshSaleFel, voidSaleFel, getProvider, contextFor, schoolReceiver, felBranchSelect } from '../lib/fel/service.js'
+import { certifySale, certifyCreditNote, refreshSaleFel, voidSaleFel, getProvider, resolveFel, schoolReceiver, felBranchSelect } from '../lib/fel/service.js'
 import { verifyFelDocKey } from '../lib/fel/doc-link.js'
 import { renderDocumentPdf } from '../lib/fel/invoice-doc.js'
 import { phraseText, contingencyDeadline, CONTINGENCY_TITLE, CONTINGENCY_FOOTER } from '../lib/fel/sat-rules.js'
@@ -36,13 +36,16 @@ export default async function felRoutes(fastify: FastifyInstance) {
       prisma.sale.count({ where: { felVoidStatus: 'FAILED' } }),
       prisma.creditNote.count({ where: { isCancelled: false, felStatus: { in: ['PENDING', 'FAILED'] } } }),
     ])
-    const branches = await prisma.branch.findMany({ where: { status: 'active' }, select: { id: true, name: true, felEntityId: true, felEstablishmentCode: true }, orderBy: { name: 'asc' } })
+    const branches = await prisma.branch.findMany({ where: { status: 'active' }, select: { id: true, name: true, felNit: true, felEntityId: true, felEstablishmentCode: true }, orderBy: { name: 'asc' } })
     return {
       config: felConfigSummary(cfg),
       counts: { pending, failed, voidFailed, creditNotesPending: notesPending },
-      branches: branches.map(b => (cfg.provider === 'digifact'
-        ? { ...b, entityId: b.felEstablishmentCode || cfg.digifact.establishment, felEstablishmentCode: b.felEstablishmentCode || cfg.digifact.establishment, ready: true }
-        : { ...b, entityId: b.felEntityId || cfg.defaultEntityId, ready: cfg.provider === 'mock' || !!(b.felEntityId || cfg.defaultEntityId) })),
+      branches: branches.map(b => {
+        if (cfg.provider !== 'digifact') return { ...b, entityId: b.felEntityId || cfg.defaultEntityId, ready: cfg.provider === 'mock' || !!(b.felEntityId || cfg.defaultEntityId) }
+        const em = emisorConfig(cfg, b.felNit)
+        const code = b.felEstablishmentCode || em?.digifact.establishment || cfg.digifact.establishment
+        return { ...b, emisorNit: em?.digifact.nit ?? b.felNit, entityId: code, felEstablishmentCode: code, ready: !!em }
+      }),
     }
   })
 
@@ -53,16 +56,22 @@ export default async function felRoutes(fastify: FastifyInstance) {
     if (!provider) return reply.status(400).send({ error: 'FEL no está activo en este servidor (FEL_PROVIDER=none)' })
     const branches = await prisma.branch.findMany({ where: { status: 'active' }, select: { id: true, ...felBranchSelect } })
     const results = []
+    const tested = new Map<string, { ok: boolean; error?: string }>()
     for (const b of branches) {
-      const ctx = contextFor(b, cfg)
-      if (!ctx) { results.push({ branch: b.name, ok: false, error: 'Sin empresa de FELplex configurada' }); continue }
-      // Digifact has one login for every establishment: test it once.
-      if (provider.name === 'digifact' && results.some(r => r.ok)) { results.push({ branch: b.name, entityId: ctx.entityId, ok: true, credits: null }); continue }
+      const fel = resolveFel(b, cfg)
+      if (!fel.ok) { results.push({ branch: b.name, ok: false, error: fel.error }); continue }
+      const nit = fel.issuerNit ?? undefined
+      // Digifact has one login per NIT for all its establishments: test each NIT once.
+      const seen = nit ? tested.get(nit) : undefined
+      if (fel.provider.name === 'digifact' && seen) { results.push({ branch: b.name, nit, entityId: fel.ctx.entityId, ...seen, credits: null }); continue }
       try {
-        const credits = await provider.credits(ctx)
-        results.push({ branch: b.name, entityId: ctx.entityId, ok: true, credits })
+        const credits = await fel.provider.credits(fel.ctx)
+        if (nit) tested.set(nit, { ok: true })
+        results.push({ branch: b.name, nit, entityId: fel.ctx.entityId, ok: true, credits })
       } catch (err: any) {
-        results.push({ branch: b.name, entityId: ctx.entityId, ok: false, error: err?.message ?? String(err) })
+        const error = err?.message ?? String(err)
+        if (nit) tested.set(nit, { ok: false, error })
+        results.push({ branch: b.name, nit, entityId: fel.ctx.entityId, ok: false, error })
       }
     }
     return { provider: provider.name, environment: provider.environment, results }
@@ -80,10 +89,10 @@ export default async function felRoutes(fastify: FastifyInstance) {
       let pdf: Buffer | null = null
       if (original !== '1') pdf = await renderDocumentPdf(uuid)
       if (!pdf) {
-        const cfg = felConfig()
-        const provider = getProvider(cfg)
-        const ctx = contextFor({}, cfg)
-        if (provider?.pdf && ctx) pdf = await provider.pdf(uuid, ctx)
+        const sale = await prisma.sale.findFirst({ where: { felUuid: { equals: uuid, mode: 'insensitive' } }, select: { felIssuerNit: true, branch: { select: felBranchSelect } } })
+        const owner = sale ?? (await prisma.creditNote.findFirst({ where: { felUuid: { equals: uuid, mode: 'insensitive' } }, select: { sale: { select: { felIssuerNit: true, branch: { select: felBranchSelect } } } } }))?.sale
+        const fel = resolveFel(owner?.branch ?? {}, felConfig(), owner?.felIssuerNit)
+        if (fel.ok && fel.provider.pdf) pdf = await fel.provider.pdf(uuid, fel.ctx)
       }
       if (!pdf) return reply.status(404).send({ error: 'Documento no encontrado' })
       return reply
@@ -101,21 +110,26 @@ export default async function felRoutes(fastify: FastifyInstance) {
   // GET /api/fel/receipt-info — what the POS prints on a factura it builds
   // itself (contingency tickets, also offline): emisor, phrases, SAT legends.
   // Cached by the POS for offline use.
-  let emisorNameCache: { nit: string; name: string | null } | null = null
-  fastify.get('/receipt-info', { preHandler: [fastify.authenticate] }, async () => {
-    const cfg = felConfig()
-    const provider = getProvider(cfg)
+  // Per branch: each one may invoice under a different NIT (?branchId, default the user's).
+  const emisorNames = new Map<string, string>()
+  fastify.get('/receipt-info', { preHandler: [fastify.authenticate] }, async (request) => {
+    const { branchId } = request.query as { branchId?: string }
+    const branch = await prisma.branch.findUnique({ where: { id: branchId || request.user.branchId }, select: felBranchSelect }).catch(() => null)
+    const base = felConfig()
+    const fel = resolveFel(branch ?? {}, base)
+    const cfg = fel.ok ? fel.cfg : base
+    const provider = fel.ok ? fel.provider : null
     let emisorName = cfg.provider === 'digifact' ? cfg.digifact.sellerName : null
-    if (cfg.provider === 'digifact' && !emisorName && cfg.digifact.nit) {
-      if (emisorNameCache?.nit !== cfg.digifact.nit) {
-        const ctx = contextFor({}, cfg)
-        const found = provider && ctx ? await provider.lookupTaxId('NIT', cfg.digifact.nit, ctx).catch(() => null) : null
-        if (found?.name) emisorNameCache = { nit: cfg.digifact.nit, name: found.name }
+    if (cfg.provider === 'digifact' && !emisorName && cfg.digifact.nit && fel.ok) {
+      if (!emisorNames.has(cfg.digifact.nit)) {
+        const found = await fel.provider.lookupTaxId('NIT', cfg.digifact.nit, fel.ctx).catch(() => null)
+        if (found?.name) emisorNames.set(cfg.digifact.nit, found.name)
       }
-      emisorName = emisorNameCache?.name ?? null
+      emisorName = emisorNames.get(cfg.digifact.nit) ?? null
     }
     return {
       enabled: !!provider,
+      docType: cfg.docType,
       contingency: !!provider?.supportsContingency,
       emisorNit: cfg.provider === 'digifact' ? cfg.digifact.nit : null,
       emisorName,
@@ -137,7 +151,8 @@ export default async function felRoutes(fastify: FastifyInstance) {
       select: {
         id: true, invoiceNumber: true, felAccessNumber: true, felIssuedAt: true, felStatus: true, felCertifiedAt: true,
         felSatSerie: true, felSatNumber: true, felContingencyReason: true, felContingencyNotifiedAt: true, isVoided: true, total: true,
-        branch: { select: { id: true, name: true, felEstablishmentCode: true } },
+        felIssuerNit: true,
+        branch: { select: { id: true, name: true, felNit: true, felEstablishmentCode: true } },
       },
       orderBy: { felIssuedAt: 'asc' },
     })
@@ -147,11 +162,14 @@ export default async function felRoutes(fastify: FastifyInstance) {
     const lastByBranch = new Map<string, any>()
     for (const d of docs) {
       const at = d.felIssuedAt!.getTime()
+      const em = cfg.provider === 'digifact' ? emisorConfig(cfg, d.felIssuerNit || d.branch.felNit) : null
       let p = lastByBranch.get(d.branch.id)
       if (!p || at - p.lastIssued > GAP) {
         p = {
           branchId: d.branch.id, branch: d.branch.name,
-          establishment: d.branch.felEstablishmentCode || (cfg.provider === 'digifact' ? cfg.digifact.establishment : null),
+          // The aviso de contingencia is filed by each NIT in its own Agencia Virtual.
+          emisorNit: em?.digifact.nit ?? d.felIssuerNit ?? d.branch.felNit ?? null,
+          establishment: d.branch.felEstablishmentCode || (em ? em.digifact.establishment : null),
           start: d.felIssuedAt, lastIssued: at, end: null as Date | null, reason: d.felContingencyReason, docs: [] as any[],
         }
         periods.push(p)
@@ -169,7 +187,7 @@ export default async function felRoutes(fastify: FastifyInstance) {
       // The contingency ends when the certifier answered again: the first certification after the last document.
       const firstCert = certified.map((d: any) => new Date(d.certifiedAt).getTime()).filter((t: number) => t >= p.lastIssued).sort()[0]
       return {
-        branchId: p.branchId, branch: p.branch, establishment: p.establishment,
+        branchId: p.branchId, branch: p.branch, emisorNit: p.emisorNit, establishment: p.establishment,
         start: p.start, end: firstCert ? new Date(firstCert) : null, lastIssued: new Date(p.lastIssued),
         reason: p.reason, count: p.docs.length,
         certified: certified.length, pending: p.docs.filter((d: any) => d.status === 'PENDING').length,
@@ -199,13 +217,12 @@ export default async function felRoutes(fastify: FastifyInstance) {
     const clean = normalizeNit(id)
     if (k === 'NIT' && !isValidGtNit(clean)) return reply.status(400).send({ error: 'El NIT no es válido (dígito verificador incorrecto)', valid: false })
     if (k === 'CUI' && !/^\d{13}$/.test(clean)) return reply.status(400).send({ error: 'El CUI debe tener 13 dígitos', valid: false })
-    const cfg = felConfig()
-    const provider = getProvider(cfg)
     const branch = await prisma.branch.findUnique({ where: { id: request.user.branchId }, select: felBranchSelect })
-    const ctx = branch ? contextFor(branch, cfg) : contextFor({}, cfg)
-    if (!provider || !ctx) return { valid: true, found: false, taxId: clean, note: 'Consulta a la SAT no disponible (FEL no configurado)' }
+    let fel = resolveFel(branch ?? {}, felConfig())
+    if (!fel.ok && branch) fel = resolveFel({}, felConfig()) // any emisor's login can look up a NIT
+    if (!fel.ok) return { valid: true, found: false, taxId: clean, note: 'Consulta a la SAT no disponible (FEL no configurado)' }
     try {
-      return { valid: true, ...(await provider.lookupTaxId(k, clean, ctx)) }
+      return { valid: true, ...(await fel.provider.lookupTaxId(k, clean, fel.ctx)) }
     } catch (err: any) {
       return reply.status(502).send({ error: `No se pudo consultar: ${err?.message ?? err}` })
     }
@@ -219,7 +236,8 @@ export default async function felRoutes(fastify: FastifyInstance) {
     if (!canAccessBranch(request, sale.branchId)) return reply.status(403).send({ error: 'Acceso denegado' })
     try {
       const override = schoolReceiver(sale)
-      const doc = buildDteForSale(sale as unknown as BuildSaleInput, felConfig(), override ? { receiverOverride: override } : {})
+      const cfg = emisorConfig(felConfig(), sale.felIssuerNit || sale.branch.felNit) ?? felConfig()
+      const doc = buildDteForSale(sale as unknown as BuildSaleInput, cfg, override ? { receiverOverride: override } : {})
       return { doc }
     } catch (err: any) {
       return reply.status(400).send({ error: err instanceof DteBuildError ? err.message : String(err?.message ?? err) })

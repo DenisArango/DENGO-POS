@@ -188,9 +188,9 @@ export default function POS() {
   const navigate = useNavigate()
   const { user } = useAuthStore()
   const felEnabled = useLicenseStore(s => s.felEnabled)
-  const felInfo = useFelReceiptInfo(!!felEnabled)
   const { currentStore } = useStore()
   const BRANCH_ID = currentStore?.id ?? user?.branchId ?? ''
+  const felInfo = useFelReceiptInfo(!!felEnabled, BRANCH_ID)
   const { hasPermission } = usePermissions()
   const canCreateCustomer = hasPermission('customers.create')
   const canEditCustomer = hasPermission('customers.edit')

@@ -8,7 +8,8 @@ import type { Config } from '../config.js'
 import { services } from '../lib/services.js'
 import { readClient, writeClientFile, takenPorts, type ClientRecord } from '../lib/registry.js'
 import { withClientDb, readLicense } from '../lib/clientdb.js'
-import { felEnv } from '../lib/client-env.js'
+import { felEnvMulti, readEmisores, cleanNit, MAX_EMISORES } from '../lib/client-env.js'
+import { checkDigifact } from '../lib/digifact.js'
 import { normalizeDomain } from '../lib/names.js'
 import type { Step } from '../jobs/engine.js'
 import { forgetMetrics } from './clients.js'
@@ -28,18 +29,37 @@ const COLS: Record<string, string> = {
   aiMonthlyLimit: 'AI_MONTHLY_LIMIT', suspended: 'SUSPENDED', suspendedMessage: 'SUSPENDED_MESSAGE',
 }
 
+const emisorSchema = z.object({
+  nit: z.string().trim().min(5).max(20),
+  user: z.string().trim().max(80),
+  password: z.string().max(200).optional(),
+  sellerName: z.string().max(200).optional(),
+  docType: z.enum(['FACT', 'FPEQ']),
+  frases: z.string().trim().regex(/^\d+:\d+(,\s*\d+:\d+)*$/),
+  establishment: z.string().trim().max(5).optional(),
+})
+
+// Several emisores: each branch invoices under one NIT (Branch.felNit; empty = the first emisor).
 const felSchema = z.object({
   enabled: z.boolean(),
   fel: z.object({
-    nit: z.string().trim().min(5).max(20),
-    frases: z.string().trim().regex(/^\d+:\d+(,\s*\d+:\d+)*$/),
-    docType: z.enum(['FACT', 'FPEQ']),
-    establishment: z.string().trim().min(1).max(5),
     env: z.enum(['test', 'production']),
-    sellerName: z.string().max(200).optional(),
     allowCf: z.boolean().optional(),
     sendEmail: z.boolean().optional(),
+    emisores: z.array(emisorSchema).min(1).max(MAX_EMISORES),
+    branches: z.array(z.object({
+      id: z.string().min(1).max(40),
+      felNit: z.string().trim().max(20).nullable(),
+      felEstablishmentCode: z.string().trim().max(10).nullable(),
+    })).max(200).optional(),
   }).nullable(),
+})
+
+const felCheckSchema = z.object({
+  env: z.enum(['test', 'production']),
+  nit: z.string().trim().min(5).max(20),
+  user: z.string().trim().min(1).max(80),
+  password: z.string().max(200).optional(),
 })
 
 const profileSchema = z.object({
@@ -108,18 +128,47 @@ export async function clientOpsRoutes(app: FastifyInstance, { config }: { config
     if (!body.success) return reply.status(400).send({ error: 'Revisa los datos de FEL' })
     if (body.data.enabled && !body.data.fel) return reply.status(400).send({ error: 'Faltan los datos de FEL' })
     if (jobs.busy(r.file.name)) return reply.status(409).send({ error: 'Hay un trabajo en curso para este cliente' })
-    const keys = ['FEL_PROVIDER', 'DIGIFACT_ENV', 'DIGIFACT_NIT', 'DIGIFACT_USER', 'DIGIFACT_PASSWORD', 'DIGIFACT_ESTABLISHMENT', 'DIGIFACT_FRASES', 'DIGIFACT_SELLER_NAME', 'FEL_DOC_TYPE', 'FEL_ALLOW_CF', 'FEL_SEND_EMAIL']
-    const next = felEnv(config, body.data.enabled, body.data.fel)
-    // turning FEL off keeps the client's data in the .env (only the provider goes to none)
-    await patchClientEnv(r, body.data.enabled ? Object.fromEntries(keys.map(k => [k, next[k] ?? null])) : { FEL_PROVIDER: 'none' })
     if (!r.env.DATABASE_URL) return reply.status(400).send({ error: 'Este cliente no tiene DATABASE_URL en su .env' })
+    const fel = body.data.fel
+    let updates: Record<string, string | null> = { FEL_PROVIDER: 'none' }
+    if (body.data.enabled && fel) {
+      const nits = fel.emisores.map(e => cleanNit(e.nit))
+      if (new Set(nits).size !== nits.length) return reply.status(400).send({ error: 'Hay un NIT repetido entre los emisores' })
+      const unknown = (fel.branches ?? []).find(b => b.felNit && !nits.includes(cleanNit(b.felNit)))
+      if (unknown) return reply.status(400).send({ error: `Una sucursal usa el NIT ${unknown.felNit}, que no está entre los emisores` })
+      try { updates = felEnvMulti(config, fel, r.env) } catch (e: any) { return reply.status(e?.statusCode ?? 400).send({ error: e.message }) }
+    }
     try {
-      await withClientDb(r.env.DATABASE_URL, db => db.query('UPDATE "LICENSE_CONFIG" SET "FEL_ENABLED" = $1, "UPDATED_AT" = now()', [body.data.enabled]))
-    } catch (e) {
+      await withClientDb(r.env.DATABASE_URL, async (db) => {
+        if (body.data.enabled && fel?.branches?.length) {
+          const main = cleanNit(fel.emisores[0]!.nit)
+          for (const b of fel.branches) {
+            // the main emisor is stored as empty, so changing its NIT later moves those branches along
+            const nit = b.felNit && cleanNit(b.felNit) !== main ? cleanNit(b.felNit) : null
+            await db.query('UPDATE "BRANCHES" SET "FEL_NIT" = $1, "FEL_ESTABLISHMENT_CODE" = $2 WHERE "ID" = $3', [nit, b.felEstablishmentCode || null, b.id])
+          }
+        }
+        await db.query('UPDATE "LICENSE_CONFIG" SET "FEL_ENABLED" = $1, "UPDATED_AT" = now()', [body.data.enabled])
+      })
+    } catch (e: any) {
+      if (e?.code === '42703') return reply.status(409).send({ error: 'La base de este cliente aún no tiene la columna de NIT por sucursal: primero «Actualizar todos» con la versión nueva' })
       return reply.status(dbErrorStatus(e)).send({ error: dbErrorMessage(e) })
     }
+    // turning FEL off keeps the client's data in the .env (only the provider goes to none)
+    await patchClientEnv(r, updates)
     forgetMetrics(r.file.name)
     return startJob(reply, 'restart', `FEL de ${r.file.displayName}: reinicio`, r.file.name, restartSteps(config, r))
+  })
+
+  // Tries a Digifact user (login + NIT lookup in the SAT). Blank password = the one saved for that NIT.
+  app.post<{ Params: { name: string } }>('/api/clients/:name/fel/check', async (req, reply) => {
+    const r = await load(req.params.name, reply); if (!r) return
+    const body = felCheckSchema.safeParse(req.body)
+    if (!body.success) return reply.status(400).send({ error: 'Pon el NIT y el usuario' })
+    const nit = cleanNit(body.data.nit)
+    const password = body.data.password || readEmisores(r.env).find(e => e.nit === nit)?.password || ''
+    if (!password) return reply.status(400).send({ error: 'Pon la contraseña' })
+    return checkDigifact(body.data.env, nit, body.data.user, password)
   })
 
   // Ficha: name, contact, notes, domain… (also how an older client gets its cliente.json).

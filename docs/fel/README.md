@@ -33,6 +33,15 @@ API=http://localhost:3011 npx tsx scripts/fel-e2e.ts   # flujo completo por la A
 4. ~~Receptor con CUI~~: probado el 2026-11-24 con `TaxIDType: "CUI"` (factura, nota de crédito y anulación). En pruebas la SAT es simulada y acepta cualquier CUI; en producción sí lo valida.
 5. El formato para pequeño contribuyente (FPEQ), porque el NIT de prueba es régimen general.
 
+## 0.0 Varios NIT en un mismo cliente (negocio familiar)
+
+Algunos clientes, como Variedades Dayana, tienen cada sucursal inscrita a nombre de una persona distinta, así que cada sucursal tiene su propio NIT. Digifact da un usuario por NIT (inicia sesión como `GT.<NIT de 12 dígitos>.<usuario>`), así que cada NIT necesita su propio usuario y contraseña.
+
+- **Panel → cliente → Factura electrónica.** Ahí se registran los emisores (NIT, usuario, contraseña, tipo y frases). El botón «Probar usuario» inicia sesión y consulta el nombre en la SAT, sin emitir nada. Más abajo se elige con qué NIT factura cada sucursal y su código de establecimiento, que sale del RTU de ese NIT.
+- **En el `.env`:** el emisor principal va en `DIGIFACT_*` y los demás en `DIGIFACT_2_*` … `DIGIFACT_20_*`. Para cada uno se guardan NIT, USER, PASSWORD, SELLER_NAME, FRASES, DOC_TYPE y ESTABLISHMENT. `DIGIFACT_CREDS=cliente` evita que «Pasar a todos los clientes» les ponga encima el usuario global.
+- **En la base:** `BRANCHES.FEL_NIT` guarda el NIT de cada sucursal; vacío significa el emisor principal. `SALES.FEL_ISSUER_NIT` guarda el NIT que certificó cada factura. Las anulaciones y las notas de crédito salen con ese NIT, aunque la sucursal cambie de NIT después.
+- **Avisos de contingencia:** cada NIT los presenta en su propia Agencia Virtual. `/api/fel/contingencies` indica a qué `emisorNit` pertenece cada periodo.
+
 ## 0.1 Contingencia (sin conexión con el certificador)
 
 Basado en el procedimiento oficial: **«Reglas y validaciones FEL» v2.2 (abril 2026), sección 4.1 y anexos 5.4 / 2.22**. Hay una copia en [SAT_FEL_Reglas_y_validaciones_v2.2.pdf](SAT_FEL_Reglas_y_validaciones_v2.2.pdf).

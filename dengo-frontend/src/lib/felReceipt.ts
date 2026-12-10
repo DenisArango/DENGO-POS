@@ -15,20 +15,23 @@ export interface FelReceiptInfo {
   phrases: string[]
 }
 
-const KEY = 'fel-receipt-info'
-let memo: FelReceiptInfo | null = null
+// Per branch: in a family business each branch may invoice under a different NIT.
+const keyFor = (branchId?: string | null) => (branchId ? `fel-receipt-info:${branchId}` : 'fel-receipt-info')
+const memo = new Map<string, FelReceiptInfo>()
 
-export function useFelReceiptInfo(active = true): FelReceiptInfo | null {
-  const [info, setInfo] = useState<FelReceiptInfo | null>(memo)
+export function useFelReceiptInfo(active = true, branchId?: string | null): FelReceiptInfo | null {
+  const key = keyFor(branchId)
+  const [info, setInfo] = useState<FelReceiptInfo | null>(memo.get(key) ?? null)
   useEffect(() => {
     if (!active) return
     let alive = true
-    getCache<FelReceiptInfo>(KEY).then(c => { if (alive && c && !memo) setInfo(c) }).catch(() => {})
-    api.get<FelReceiptInfo>('/api/fel/receipt-info')
-      .then(r => { memo = r; if (alive) setInfo(r); setCache(KEY, r).catch(() => {}) })
+    setInfo(memo.get(key) ?? null)
+    getCache<FelReceiptInfo>(key).then(c => { if (alive && c && !memo.has(key)) setInfo(c) }).catch(() => {})
+    api.get<FelReceiptInfo>(`/api/fel/receipt-info${branchId ? `?branchId=${encodeURIComponent(branchId)}` : ''}`)
+      .then(r => { memo.set(key, r); if (alive) setInfo(r); setCache(key, r).catch(() => {}) })
       .catch(() => {}) // offline: the cached copy stands
     return () => { alive = false }
-  }, [active])
+  }, [active, key, branchId])
   return info
 }
 

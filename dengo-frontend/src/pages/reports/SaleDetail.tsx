@@ -63,9 +63,8 @@ export default function SaleDetail() {
   const canEdit = hasPermission('sales.edit')
   const canVoid = hasPermission('sales.cancel')
   const felEnabled = useLicenseStore(s => s.felEnabled)
-  const felInfo = useFelReceiptInfo(!!felEnabled)
-
   const [sale, setSale] = useState<any | null>(null)
+  const felInfo = useFelReceiptInfo(!!felEnabled && !!sale, sale?.branchId ?? sale?.branch?.id)
   const [loading, setLoading] = useState(true)
   const [editMode, setEditMode] = useState(false)
   const [editItems, setEditItems] = useState<EditItem[]>([])

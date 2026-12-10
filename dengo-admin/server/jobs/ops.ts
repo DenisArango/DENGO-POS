@@ -147,7 +147,8 @@ export function propagateSteps(c: Config): Step[] {
       const clients = (await listClients(c)).filter(r => !r.file.archived)
       for (const r of clients) {
         const up: Record<string, string> = { ...aiEnv(c) }
-        if (r.env.FEL_PROVIDER === 'digifact') Object.assign(up, { DIGIFACT_USER: c.globals.digifactUser, DIGIFACT_PASSWORD: c.globals.digifactPassword })
+        // Digifact's login is per NIT: clients with their own users (DIGIFACT_CREDS=cliente) keep them.
+        if (r.env.FEL_PROVIDER === 'digifact' && r.env.DIGIFACT_CREDS !== 'cliente') Object.assign(up, { DIGIFACT_USER: c.globals.digifactUser, DIGIFACT_PASSWORD: c.globals.digifactPassword })
         await patchClientEnv(r, up)
         ctx.log(`  ${r.file.name}: ${Object.keys(up).join(', ')}`)
       }

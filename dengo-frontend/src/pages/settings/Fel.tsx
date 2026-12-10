@@ -29,12 +29,13 @@ interface FelStatus {
     retryMinutes: number
     maxAttempts: number
     digifact?: { nit: string; user: string; hasPassword: boolean; establishment: string; afiliacion: string; frases: string }
+    emisores?: { nit: string; user: string; hasPassword: boolean; sellerName: string | null; docType: string; afiliacion: string; frases: string }[]
   }
   counts: { pending: number; failed: number; voidFailed: number; creditNotesPending: number }
-  branches: { id: string; name: string; entityId: string | null; felEstablishmentCode: string | null; ready: boolean }[]
+  branches: { id: string; name: string; emisorNit?: string | null; entityId: string | null; felEstablishmentCode: string | null; ready: boolean }[]
 }
 
-interface TestResult { provider: string; environment: string; results: { branch: string; entityId?: string; ok: boolean; credits?: number | null; error?: string }[] }
+interface TestResult { provider: string; environment: string; results: { branch: string; nit?: string; entityId?: string; ok: boolean; credits?: number | null; error?: string }[] }
 
 const PROVIDER: Record<string, string> = { none: 'Sin certificador (las facturas quedan pendientes)', mock: 'Simulador interno (sin validez fiscal)', felplex: 'FELplex', digifact: 'Digifact' }
 const ENV: Record<string, string> = { mock: 'Simulación', stage: 'Pruebas (stage)', production: 'Producción' }
@@ -81,10 +82,11 @@ export default function FelSettings() {
           <Item label="Consumidor Final (sin NIT)" value={c.allowCf ? `Permitido hasta Q${c.cfMaxTotal.toFixed(2)}` : 'No: toda factura pide NIT'} />
           <Item label="Enviar factura por correo al cliente" value={c.sendEmail ? 'Sí (si el cliente tiene correo)' : 'No'} />
           {c.provider === 'digifact' && c.digifact ? (
-            <>
-              <Item label="Credenciales" value={c.digifact.user && c.digifact.hasPassword ? `NIT ${c.digifact.nit} · usuario ${c.digifact.user}` : 'Faltan DIGIFACT_NIT / USER / PASSWORD'} warn={!c.digifact.user || !c.digifact.hasPassword} />
-              <Item label="Afiliación IVA y frases" value={`${c.digifact.afiliacion} · frases ${c.digifact.frases}`} />
-            </>
+            (c.emisores ?? [{ ...c.digifact, sellerName: null, docType: c.docType }]).map((e, i) => (
+              <Item key={e.nit || i} label={(c.emisores?.length ?? 1) > 1 ? `Emisor ${i + 1}${e.sellerName ? ` · ${e.sellerName}` : ''}` : 'Credenciales'}
+                value={e.user && e.hasPassword ? `NIT ${e.nit} · usuario ${e.user} · ${e.docType} · frases ${e.frases}` : `NIT ${e.nit || '—'}: falta usuario o contraseña de Digifact`}
+                warn={!e.user || !e.hasPassword} />
+            ))
           ) : <Item label="Credenciales" value={c.provider === 'felplex' ? (c.hasDefaultApiKey || c.entitiesWithOwnKey.length ? 'API Key configurada' : 'Falta FELPLEX_API_KEY') : '—'} warn={c.provider === 'felplex' && !c.hasDefaultApiKey && !c.entitiesWithOwnKey.length} />}
           <Item label="Reintento automático" value={c.retryMinutes > 0 ? `Cada ${c.retryMinutes} min, hasta ${c.maxAttempts} intentos (las de contingencia, hasta el plazo de 5 días)` : 'Apagado'} />
           <p className="sm:col-span-2 text-xs text-gray-500 flex items-center gap-1.5"><Server size={13} /> Estos valores se cambian en el archivo .env del servidor (FEL_PROVIDER, FELPLEX_ENV, FELPLEX_ENTITY_ID, FELPLEX_API_KEY, FEL_DOC_TYPE…).</p>
@@ -109,7 +111,7 @@ export default function FelSettings() {
             </button>
           </div>
           <table className="w-full text-sm">
-            <thead className="bg-gray-50 text-xs text-gray-500"><tr><th className="text-left px-5 py-2">Sucursal</th>{c?.provider !== 'digifact' && <th className="text-left px-5 py-2">Empresa FELplex</th>}<th className="text-left px-5 py-2">Establecimiento SAT</th><th className="text-left px-5 py-2">Prueba</th></tr></thead>
+            <thead className="bg-gray-50 text-xs text-gray-500"><tr><th className="text-left px-5 py-2">Sucursal</th>{c?.provider !== 'digifact' && <th className="text-left px-5 py-2">Empresa FELplex</th>}{c?.provider === 'digifact' && (c.emisores?.length ?? 1) > 1 && <th className="text-left px-5 py-2">NIT emisor</th>}<th className="text-left px-5 py-2">Establecimiento SAT</th><th className="text-left px-5 py-2">Prueba</th></tr></thead>
             <tbody className="divide-y">
               {status.branches.map(b => {
                 const r = test?.results.find(x => x.branch === b.name)
@@ -117,6 +119,7 @@ export default function FelSettings() {
                   <tr key={b.id}>
                     <td className="px-5 py-2 font-medium text-gray-800">{b.name}</td>
                     {c?.provider !== 'digifact' && <td className="px-5 py-2 font-mono text-xs">{b.entityId ?? (c?.provider === 'mock' ? <span className="text-gray-500 font-sans">Simulador</span> : <span className="text-red-600 font-sans">Sin configurar</span>)}</td>}
+                    {c?.provider === 'digifact' && (c.emisores?.length ?? 1) > 1 && <td className="px-5 py-2 font-mono text-xs">{b.ready ? (b.emisorNit ?? '—') : <span className="text-red-600 font-sans">{b.emisorNit} sin credenciales</span>}</td>}
                     <td className="px-5 py-2">{b.felEstablishmentCode ?? '—'}</td>
                     <td className="px-5 py-2">
                       {!r ? '—' : r.ok
@@ -129,7 +132,7 @@ export default function FelSettings() {
             </tbody>
           </table>
           <p className="px-5 py-3 text-xs text-gray-500 border-t">{c?.provider === 'digifact'
-            ? `El código de establecimiento SAT de cada sucursal se edita en Configuración → Tiendas (vacío = ${c.digifact?.establishment ?? '1'}). Digifact usa un solo usuario para todos los establecimientos.`
+            ? `El código de establecimiento SAT de cada sucursal se edita en Configuración → Tiendas (vacío = ${c.digifact?.establishment ?? '1'}). Cada NIT tiene su propio usuario de Digifact; el NIT de cada sucursal se asigna en el panel de DENGO.`
             : 'El ID de empresa de cada sucursal se edita en Configuración → Tiendas. Cada establecimiento de la SAT es una empresa distinta en FELplex.'}</p>
         </div>
       )}

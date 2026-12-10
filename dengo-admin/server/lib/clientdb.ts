@@ -96,3 +96,27 @@ export async function clientMetrics(databaseUrl: string): Promise<ClientMetrics>
     }
   })
 }
+
+export interface FelBranchRow { id: string; name: string; code: string; active: boolean; felNit: string | null; felEstablishmentCode: string | null }
+
+/** The client's branches with the NIT and SAT establishment each one invoices under. */
+export async function felBranches(databaseUrl: string | undefined): Promise<{ branches: FelBranchRow[]; branchesError: string | null }> {
+  if (!databaseUrl) return { branches: [], branchesError: 'Sin DATABASE_URL' }
+  try {
+    return await withClientDb(databaseUrl, async (db) => {
+      let r
+      try {
+        r = await db.query(`SELECT "ID" id, "NAME" name, "CODE" code, "STATUS" status, "FEL_NIT" nit, "FEL_ESTABLISHMENT_CODE" est FROM "BRANCHES" ORDER BY "NAME"`)
+      } catch (e: any) {
+        if (e?.code !== '42703') throw e
+        // not yet deployed with BRANCHES.FEL_NIT: show them, saving asks to update first
+        r = await db.query(`SELECT "ID" id, "NAME" name, "CODE" code, "STATUS" status, null nit, "FEL_ESTABLISHMENT_CODE" est FROM "BRANCHES" ORDER BY "NAME"`)
+        return { branches: r.rows.map(rowOf), branchesError: 'Esta base aún no tiene NIT por sucursal: «Actualizar todos» con la versión nueva antes de asignar NIT' }
+      }
+      return { branches: r.rows.map(rowOf), branchesError: null }
+    })
+  } catch (e) {
+    return { branches: [], branchesError: (e as Error).message }
+  }
+}
+const rowOf = (x: any): FelBranchRow => ({ id: x.id, name: x.name, code: x.code, active: x.status === 'active', felNit: x.nit, felEstablishmentCode: x.est })

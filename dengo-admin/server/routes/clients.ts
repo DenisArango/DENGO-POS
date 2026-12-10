@@ -2,7 +2,8 @@ import type { FastifyInstance } from 'fastify'
 import type { Config } from '../config.js'
 import { listClients, readClient, maskEnv, type ClientRecord } from '../lib/registry.js'
 import { pm2List, health, type Pm2Proc } from '../lib/pm2.js'
-import { clientMetrics, type ClientMetrics } from '../lib/clientdb.js'
+import { clientMetrics, felBranches, type ClientMetrics } from '../lib/clientdb.js'
+import { readEmisores } from '../lib/client-env.js'
 import { checkDns, serverInfo } from '../lib/system.js'
 import { services } from '../lib/services.js'
 
@@ -73,14 +74,12 @@ export async function clientRoutes(app: FastifyInstance, { config }: { config: C
       env: maskEnv(e),
       fel: {
         provider: e.FEL_PROVIDER ?? 'none',
-        nit: e.DIGIFACT_NIT ?? '',
-        frases: e.DIGIFACT_FRASES ?? '1:1',
-        docType: e.FEL_DOC_TYPE ?? 'FACT',
-        establishment: e.DIGIFACT_ESTABLISHMENT ?? '1',
-        env: e.DIGIFACT_ENV ?? 'test',
-        sellerName: e.DIGIFACT_SELLER_NAME ?? '',
+        env: e.DIGIFACT_ENV === 'production' ? 'production' : 'test',
         allowCf: e.FEL_ALLOW_CF === 'true',
         sendEmail: e.FEL_SEND_EMAIL === 'true',
+        // passwords never leave the server: blank on save = keep it
+        emisores: readEmisores(e).map(({ password, ...x }) => ({ ...x, password: '', hasPassword: !!password })),
+        ...(await felBranches(e.DATABASE_URL)),
       },
       dns,
     }

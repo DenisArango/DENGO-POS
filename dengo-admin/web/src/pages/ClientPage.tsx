@@ -5,9 +5,9 @@ import { toast } from 'sonner'
 import {
   ArrowLeft, RotateCw, DatabaseBackup, FileSpreadsheet, ExternalLink, Cpu, Timer, HeartPulse, Repeat, HardDrive, PauseCircle,
   Receipt, Globe, Network, Download, Archive, ArchiveRestore, TerminalSquare, UserRound, Save, X, CheckCircle2, XCircle, Sparkles,
-  ShoppingCart, GraduationCap, AlertTriangle, Wrench,
+  ShoppingCart, GraduationCap, AlertTriangle, Wrench, PlugZap, Plus, Trash2,
 } from 'lucide-react'
-import { api, startJob, type ClientDetail, type Backup, type License } from '../lib/api'
+import { api, startJob, type ClientDetail, type FelEmisor, type Backup, type License } from '../lib/api'
 import { usePoll } from '../lib/usePoll'
 import { money, bytes, duration, since, dayLabel, dateTime, plural } from '../lib/format'
 import { Tile, IconBadge, StatusPill, CountUp, Bars, Meter, Toggle, Field, Spinner, ConfirmButton, Skeleton, CopyButton } from '../components/ui'
@@ -255,38 +255,134 @@ function SuspendTile({ lic, onSave }: { lic: License | null; onSave: (p: Partial
   )
 }
 
+type Emisor = FelEmisor & { check?: { ok: boolean; text: string } | null; checking?: boolean }
+const blankEmisor = (): Emisor => ({ nit: '', user: '', password: '', hasPassword: false, sellerName: '', docType: 'FACT', frases: '1:1', establishment: '1' })
+const cleanNit = (v: string) => v.replace(/[^0-9Kk]/g, '').replace(/^0+(?=.)/, '').toUpperCase()
+
 function FelTile({ c, onSaved }: { c: ClientDetail; onSaved: (jobId: string) => void }) {
-  const [f, setF] = useState(c.fel)
+  const init = () => ({
+    env: c.fel.env, allowCf: c.fel.allowCf, sendEmail: c.fel.sendEmail,
+    emisores: (c.fel.emisores.length ? c.fel.emisores : [blankEmisor()]) as Emisor[],
+    // empty = the first emisor (the main one)
+    branches: c.fel.branches.map(b => ({ ...b, felNit: b.felNit ?? '', felEstablishmentCode: b.felEstablishmentCode ?? '' })),
+  })
+  const [f, setF] = useState(init)
   const [enabled, setEnabled] = useState(c.fel.provider === 'digifact')
   const [busy, setBusy] = useState(false)
-  useEffect(() => { setF(c.fel); setEnabled(c.fel.provider === 'digifact') }, [c.fel])
+  useEffect(() => { setF(init()); setEnabled(c.fel.provider === 'digifact') }, [c.fel]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  const setEm = (i: number, p: Partial<Emisor>) => setF(s => ({ ...s, emisores: s.emisores.map((e, k) => (k === i ? { ...e, ...p } : e)) }))
+  const removeEm = (i: number) => setF(s => {
+    const gone = cleanNit(s.emisores[i]!.nit)
+    return { ...s, emisores: s.emisores.filter((_, k) => k !== i), branches: s.branches.map(b => (cleanNit(b.felNit) === gone ? { ...b, felNit: '' } : b)) }
+  })
+  const mainNit = cleanNit(f.emisores[0]?.nit ?? '')
+
+  const check = async (i: number) => {
+    const e = f.emisores[i]!
+    setEm(i, { checking: true, check: null })
+    try {
+      const r = await api<{ ok: boolean; name?: string | null; error?: string }>(`/api/clients/${c.name}/fel/check`, { method: 'POST', json: { env: f.env, nit: e.nit, user: e.user, password: e.password || undefined } })
+      setEm(i, { checking: false, check: r.ok ? { ok: true, text: r.name ? `Conectado · ${r.name}` : 'Conectado' } : { ok: false, text: r.error ?? 'Rechazado' }, ...(r.ok && r.name && !e.sellerName ? { sellerName: r.name } : {}) })
+    } catch (err) { setEm(i, { checking: false, check: { ok: false, text: (err as Error).message } }) }
+  }
+
   const save = async () => {
     setBusy(true)
-    try { const { jobId } = await startJob(`/api/clients/${c.name}/fel`, { enabled, fel: enabled ? f : null }, 'PATCH'); onSaved(jobId); toast.success('FEL guardado; reiniciando el cliente') } catch (e) { toast.error((e as Error).message) } finally { setBusy(false) }
+    try {
+      const fel = enabled ? {
+        env: f.env, allowCf: f.allowCf, sendEmail: f.sendEmail,
+        emisores: f.emisores.map(({ check: _c, checking: _k, hasPassword: _h, ...e }) => ({ ...e, password: e.password || undefined })),
+        branches: c.fel.branchesError && f.branches.every(b => !b.felNit) ? undefined
+          : f.branches.map(b => ({ id: b.id, felNit: cleanNit(b.felNit) && cleanNit(b.felNit) !== mainNit ? cleanNit(b.felNit) : null, felEstablishmentCode: b.felEstablishmentCode.trim() || null })),
+      } : null
+      const { jobId } = await startJob(`/api/clients/${c.name}/fel`, { enabled, fel }, 'PATCH')
+      onSaved(jobId); toast.success('FEL guardado; reiniciando el cliente')
+    } catch (e) { toast.error((e as Error).message) } finally { setBusy(false) }
   }
-  return (
+
+  if (!enabled) return (
     <Tile hover={false} className="p-6 md:col-span-6 xl:col-span-4">
       <div className="mb-4 flex items-center gap-3">
         <IconBadge icon={Receipt} tone="emerald" size="sm" />
         <h3 className="font-display text-[18px] font-bold">Factura electrónica</h3>
         <span className="ml-auto"><Toggle label="FEL" checked={enabled} onChange={setEnabled} /></span>
       </div>
-      {enabled ? (
-        <div className="grid grid-cols-2 gap-3">
-          <Field label="NIT"><input className="input font-mono" value={f.nit} onChange={e => setF({ ...f, nit: e.target.value })} /></Field>
-          <Field label="Establecimiento"><input className="input font-mono" value={f.establishment} onChange={e => setF({ ...f, establishment: e.target.value })} /></Field>
-          <Field label="Frases"><input className="input font-mono" value={f.frases} onChange={e => setF({ ...f, frases: e.target.value })} /></Field>
-          <Field label="Tipo"><select className="input" value={f.docType} onChange={e => setF({ ...f, docType: e.target.value as 'FACT' | 'FPEQ' })}><option value="FACT">General</option><option value="FPEQ">Pequeño</option></select></Field>
-          <Field label="Ambiente" className="col-span-2">
-            <div className="flex gap-2">
-              {(['test', 'production'] as const).map(e => (
-                <button key={e} type="button" onClick={() => setF({ ...f, env: e })} className={`flex-1 rounded-xl px-3 py-2 text-[13px] font-semibold transition ${f.env === e ? (e === 'production' ? 'bg-emerald-600 text-white shadow-md' : 'bg-amber-400 text-amber-950 shadow-md') : 'bg-ice text-ink-600 shadow-well'}`}>{e === 'test' ? 'Pruebas' : 'Producción'}</button>
-              ))}
-            </div>
-          </Field>
-        </div>
-      ) : <p className="text-[13px] text-ink-500">Apagado: el POS no muestra «Generar factura». Los datos guardados se conservan.</p>}
+      <p className="text-[13px] text-ink-500">Apagado: el POS no muestra «Generar factura». Los datos guardados se conservan.</p>
       <button className="btn-ink mt-4 w-full" disabled={busy} onClick={save}>{busy ? <Spinner /> : <Save className="h-4 w-4" />}Guardar y reiniciar</button>
+    </Tile>
+  )
+
+  return (
+    <Tile hover={false} className="p-6 md:col-span-6 xl:col-span-12">
+      <div className="mb-5 flex flex-wrap items-center gap-3">
+        <IconBadge icon={Receipt} tone="emerald" size="sm" />
+        <h3 className="font-display text-[18px] font-bold">Factura electrónica</h3>
+        <div className="ml-auto flex flex-wrap items-center gap-4">
+          <div className="flex gap-1.5">
+            {(['test', 'production'] as const).map(e => (
+              <button key={e} type="button" onClick={() => setF({ ...f, env: e })} className={`rounded-xl px-3 py-1.5 text-[13px] font-semibold transition ${f.env === e ? (e === 'production' ? 'bg-emerald-600 text-white shadow-md' : 'bg-amber-400 text-amber-950 shadow-md') : 'bg-ice text-ink-600 shadow-well'}`}>{e === 'test' ? 'Pruebas' : 'Producción'}</button>
+            ))}
+          </div>
+          <label className="flex items-center gap-2 text-[13px] text-ink-700"><Toggle label="Consumidor final" checked={f.allowCf} onChange={v => setF({ ...f, allowCf: v })} />CF sin NIT</label>
+          <label className="flex items-center gap-2 text-[13px] text-ink-700"><Toggle label="Correo" checked={f.sendEmail} onChange={v => setF({ ...f, sendEmail: v })} />PDF por correo</label>
+          <Toggle label="FEL" checked={enabled} onChange={setEnabled} />
+        </div>
+      </div>
+
+      <div className="mb-2 flex items-baseline gap-2">
+        <h4 className="text-[14px] font-bold text-ink-900">Emisores (NIT)</h4>
+        <span className="text-[12px] text-ink-500">Cada NIT tiene su propio usuario de Digifact. El primero es el principal.</span>
+      </div>
+      <div className="space-y-3">
+        {f.emisores.map((e, i) => (
+          <div key={i} className="rounded-2xl bg-ice/60 p-4 ring-1 ring-ink-900/[0.05]">
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_1fr_1.6fr_.8fr_.7fr]">
+              <Field label={i === 0 ? 'NIT principal' : `NIT ${i + 1}`}><input className="input font-mono" value={e.nit} onChange={ev => setEm(i, { nit: ev.target.value, check: null })} placeholder="1234567-8" /></Field>
+              <Field label="Usuario Digifact"><input className="input font-mono" autoComplete="off" value={e.user} onChange={ev => setEm(i, { user: ev.target.value, check: null })} /></Field>
+              <Field label="Contraseña"><input className="input font-mono" type="password" autoComplete="new-password" value={e.password} placeholder={e.hasPassword ? 'guardada' : ''} onChange={ev => setEm(i, { password: ev.target.value, check: null })} /></Field>
+              <Field label="Nombre en la SAT" hint={e.sellerName ? undefined : 'Vacío = se consulta por NIT'}><input className="input" value={e.sellerName ?? ''} onChange={ev => setEm(i, { sellerName: ev.target.value })} /></Field>
+              <Field label="Tipo"><select className="input" value={e.docType} onChange={ev => setEm(i, { docType: ev.target.value as 'FACT' | 'FPEQ', frases: ev.target.value === 'FPEQ' && e.frases === '1:1' ? '3:1' : ev.target.value === 'FACT' && e.frases === '3:1' ? '1:1' : e.frases })}><option value="FACT">General</option><option value="FPEQ">Pequeño</option></select></Field>
+              <Field label="Frases"><input className="input font-mono" value={e.frases} onChange={ev => setEm(i, { frases: ev.target.value })} /></Field>
+            </div>
+            <div className="mt-3 flex flex-wrap items-center gap-3">
+              <button type="button" className="btn-soft" disabled={e.checking || !e.nit || !e.user || (!e.password && !e.hasPassword)} onClick={() => void check(i)}>
+                {e.checking ? <Spinner /> : <PlugZap className="h-4 w-4" />}Probar usuario
+              </button>
+              {e.check && <span className={`flex items-center gap-1.5 text-[13px] font-medium ${e.check.ok ? 'text-emerald-700' : 'text-rose-700'}`}>{e.check.ok ? <CheckCircle2 className="h-4 w-4" /> : <XCircle className="h-4 w-4" />}{e.check.text}</span>}
+              {f.emisores.length > 1 && <button type="button" className="ml-auto flex items-center gap-1 text-[13px] font-semibold text-rose-700 hover:underline" onClick={() => removeEm(i)}><Trash2 className="h-4 w-4" />Quitar</button>}
+            </div>
+          </div>
+        ))}
+      </div>
+      <button type="button" className="btn-soft mt-3" onClick={() => setF({ ...f, emisores: [...f.emisores, blankEmisor()] })}><Plus className="h-4 w-4" />Agregar otro NIT</button>
+
+      <div className="mb-2 mt-6 flex items-baseline gap-2">
+        <h4 className="text-[14px] font-bold text-ink-900">Sucursales</h4>
+        <span className="text-[12px] text-ink-500">Con qué NIT factura cada una y su código de establecimiento en la SAT (lo da el RTU de ese NIT).</span>
+      </div>
+      {c.fel.branchesError && <p className="mb-2 flex items-center gap-1.5 text-[13px] text-amber-800"><AlertTriangle className="h-4 w-4" />{c.fel.branchesError}</p>}
+      {f.branches.length > 0 && (
+        <div className="overflow-hidden rounded-2xl ring-1 ring-ink-900/[0.06]">
+          <table className="w-full text-[14px]">
+            <thead className="bg-ice text-left text-[12px] text-ink-500"><tr><th className="px-4 py-2">Sucursal</th><th className="px-4 py-2">Factura con</th><th className="w-40 px-4 py-2">Establecimiento</th></tr></thead>
+            <tbody className="divide-y divide-ink-900/[0.05] bg-white">
+              {f.branches.map((b, i) => (
+                <tr key={b.id} className={b.active ? '' : 'opacity-55'}>
+                  <td className="px-4 py-2 font-semibold text-ink-900">{b.name} <span className="font-mono text-[12px] font-normal text-ink-500">{b.code}</span>{!b.active && <span className="ml-2 text-[12px] font-normal text-ink-500">inactiva</span>}</td>
+                  <td className="px-4 py-2">
+                    <select className="input py-1.5" value={cleanNit(b.felNit) && cleanNit(b.felNit) !== mainNit ? cleanNit(b.felNit) : ''} onChange={ev => setF(s => ({ ...s, branches: s.branches.map((x, k) => (k === i ? { ...x, felNit: ev.target.value } : x)) }))}>
+                      {f.emisores.map((e, k) => { const n = cleanNit(e.nit); return n ? <option key={k} value={k === 0 ? '' : n}>{n}{e.sellerName ? ` · ${e.sellerName}` : ''}{k === 0 ? ' (principal)' : ''}</option> : null })}
+                    </select>
+                  </td>
+                  <td className="px-4 py-2"><input className="input py-1.5 font-mono" value={b.felEstablishmentCode} placeholder={f.emisores[0]?.establishment || '1'} onChange={ev => setF(s => ({ ...s, branches: s.branches.map((x, k) => (k === i ? { ...x, felEstablishmentCode: ev.target.value } : x)) }))} /></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      <button className="btn-ink mt-5" disabled={busy} onClick={save}>{busy ? <Spinner /> : <Save className="h-4 w-4" />}Guardar y reiniciar</button>
     </Tile>
   )
 }

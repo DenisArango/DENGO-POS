@@ -18,6 +18,12 @@
 //   DIGIFACT_AFILIACION GEN | PEQ ... (default from FEL_DOC_TYPE)
 //   DIGIFACT_FRASES     "tipo:escenario" pairs from the client's RTU, comma separated (default 1:1, or 3:1 for PEQ)
 //
+//   More emisores (family businesses: each branch registered under a different person's NIT).
+//   Digifact's login is per NIT (GT.<NIT>.<user>), so each one has its own user and password.
+//   Branch.felNit picks the emisor; empty = the main one above.
+//   DIGIFACT_2_NIT, DIGIFACT_2_USER, DIGIFACT_2_PASSWORD, DIGIFACT_2_SELLER_NAME,
+//   DIGIFACT_2_FRASES, DIGIFACT_2_DOC_TYPE (FACT | FPEQ), DIGIFACT_2_ESTABLISHMENT … up to DIGIFACT_20_*
+//
 //   FEL_DOC_TYPE        FACT (contribuyente general, default) | FPEQ / FAPE (pequeño contribuyente)
 //   FEL_IVA_RATE        0.12
 //   FEL_ALLOW_CF        true to invoice "Consumidor Final" without NIT (SAT limit below)
@@ -46,7 +52,10 @@ export interface FelConfig {
   timeoutMs: number
   retryMinutes: number
   maxAttempts: number
+  /** The main emisor (DIGIFACT_*), or the branch's one after emisorConfig(). */
   digifact: DigifactConfig
+  /** Every emisor of this deployment, the main one first. */
+  digifactEmisores: DigifactConfig[]
 }
 
 export interface DigifactConfig {
@@ -59,6 +68,8 @@ export interface DigifactConfig {
   afiliacion: string
   /** [tipo, escenario] pairs. */
   frases: [string, string][]
+  /** Document type this emisor issues (its régimen). */
+  docType: DteType
 }
 
 const FELPLEX_URLS: Record<'stage' | 'production', string> = {
@@ -83,9 +94,29 @@ export function felConfig(env: NodeJS.ProcessEnv = process.env): FelConfig {
   }
   const digifactEnv = env.DIGIFACT_ENV === 'production' ? 'production' : 'stage'
   const docType = (env.FEL_DOC_TYPE?.trim().toUpperCase() || 'FACT') as DteType
-  const afiliacion = env.DIGIFACT_AFILIACION?.trim().toUpperCase() || (isSmallTaxpayerType(docType) ? 'PEQ' : 'GEN')
-  const frases = (env.DIGIFACT_FRASES?.trim() || (afiliacion === 'PEQ' ? '3:1' : '1:1'))
-    .split(',').map(p => p.trim().split(':').map(x => x.trim())).filter(p => p.length === 2 && p[0] && p[1]) as [string, string][]
+  const digifactBase = (env.DIGIFACT_BASE_URL || DIGIFACT_URLS[digifactEnv]).replace(/\/+$/, '')
+  const emisor = (p: string, fallbackDocType: DteType): DigifactConfig => {
+    const dt = (env[`${p}DOC_TYPE`]?.trim().toUpperCase() || fallbackDocType) as DteType
+    const afiliacion = env[`${p}AFILIACION`]?.trim().toUpperCase() || (isSmallTaxpayerType(dt) ? 'PEQ' : 'GEN')
+    return {
+      baseUrl: digifactBase,
+      nit: cleanNit(env[`${p}NIT`]),
+      user: env[`${p}USER`]?.trim() ?? '',
+      password: env[`${p}PASSWORD`] ?? '',
+      sellerName: env[`${p}SELLER_NAME`]?.trim() || null,
+      establishment: env[`${p}ESTABLISHMENT`]?.trim() || '1',
+      afiliacion,
+      frases: parseFrases(env[`${p}FRASES`]?.trim() || (afiliacion === 'PEQ' ? '3:1' : '1:1')),
+      docType: dt,
+    }
+  }
+  const main = emisor('DIGIFACT_', docType)
+  const emisores = [main]
+  for (let n = 2; n <= 20; n++) {
+    if (!cleanNit(env[`DIGIFACT_${n}_NIT`])) continue
+    const e = emisor(`DIGIFACT_${n}_`, 'FACT')
+    if (!emisores.some(x => x.nit === e.nit)) emisores.push(e)
+  }
   return {
     provider,
     environment: provider === 'felplex' ? felplexEnv : provider === 'digifact' ? digifactEnv : 'mock',
@@ -103,17 +134,26 @@ export function felConfig(env: NodeJS.ProcessEnv = process.env): FelConfig {
     timeoutMs: num(env.FEL_TIMEOUT_MS, 30000),
     retryMinutes: num(env.FEL_RETRY_MINUTES, 5),
     maxAttempts: num(env.FEL_MAX_ATTEMPTS, 5),
-    digifact: {
-      baseUrl: (env.DIGIFACT_BASE_URL || DIGIFACT_URLS[digifactEnv]).replace(/\/+$/, ''),
-      nit: (env.DIGIFACT_NIT ?? '').replace(/[\s-]/g, '').toUpperCase(),
-      user: env.DIGIFACT_USER?.trim() ?? '',
-      password: env.DIGIFACT_PASSWORD ?? '',
-      sellerName: env.DIGIFACT_SELLER_NAME?.trim() || null,
-      establishment: env.DIGIFACT_ESTABLISHMENT?.trim() || '1',
-      afiliacion,
-      frases,
-    },
+    digifact: main,
+    digifactEmisores: emisores,
   }
+}
+
+/** NIT without dashes, spaces or the leading zeros of Digifact's 12-digit form. */
+export const cleanNit = (v: string | null | undefined) => (v ?? '').replace(/[\s-]/g, '').replace(/^0+(?=.)/, '').toUpperCase()
+const parseFrases = (v: string) => v.split(',').map(p => p.trim().split(':').map(x => x.trim()))
+  .filter(p => p.length === 2 && p[0] && p[1]) as [string, string][]
+
+/**
+ * The config as one emisor sees it: `digifact` and `docType` become that NIT's.
+ * Empty nit = the main emisor. Null when that NIT has no credentials in the .env.
+ * Other providers have a single emisor and come back unchanged.
+ */
+export function emisorConfig(cfg: FelConfig, nit?: string | null): FelConfig | null {
+  if (cfg.provider !== 'digifact') return cfg
+  const want = cleanNit(nit)
+  const e = !want ? cfg.digifactEmisores[0] : cfg.digifactEmisores.find(x => x.nit === want)
+  return e ? { ...cfg, digifact: e, docType: e.docType } : null
 }
 
 export function apiKeyFor(cfg: FelConfig, entityId: string): string | null {
@@ -147,6 +187,10 @@ export function felConfigSummary(cfg: FelConfig = felConfig()) {
         establishment: cfg.digifact.establishment, afiliacion: cfg.digifact.afiliacion,
         frases: cfg.digifact.frases.map(f => f.join(':')).join(', '),
       },
+      emisores: cfg.digifactEmisores.map(e => ({
+        nit: e.nit, user: e.user, hasPassword: !!e.password, sellerName: e.sellerName,
+        docType: e.docType, afiliacion: e.afiliacion, frases: e.frases.map(f => f.join(':')).join(', '),
+      })),
     } : {}),
   }
 }

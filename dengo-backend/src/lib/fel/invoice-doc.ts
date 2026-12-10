@@ -2,8 +2,8 @@
 // a credit note), makes sure we hold its XML, and renders our branded PDF.
 
 import { prisma } from '../prisma.js'
-import { felConfig } from './config.js'
-import { getProvider, contextFor, felBranchSelect, schoolReceiver, saveDteXml } from './service.js'
+import { felConfig, emisorConfig } from './config.js'
+import { resolveFel, felBranchSelect, schoolReceiver, saveDteXml } from './service.js'
 import { parseDte, type DteModel } from './dte-xml.js'
 import { renderInvoicePdf, type InvoiceBranding } from './invoice-pdf.js'
 import { buildDteForSale, type BuildSaleInput } from './build.js'
@@ -33,11 +33,11 @@ export async function renderDocumentPdf(uuid: string): Promise<Buffer | null> {
   const id = uuid.toUpperCase()
   const sale = await prisma.sale.findFirst({
     where: { felUuid: { equals: id, mode: 'insensitive' } },
-    select: { id: true, felEnvironment: true, felVoidStatus: true, branch: { select: brandingSelect } },
+    select: { id: true, felEnvironment: true, felVoidStatus: true, felIssuerNit: true, branch: { select: brandingSelect } },
   })
   const note = sale ? null : await prisma.creditNote.findFirst({
     where: { felUuid: { equals: id, mode: 'insensitive' } },
-    select: { id: true, felEnvironment: true, sale: { select: { branch: { select: brandingSelect } } } },
+    select: { id: true, felEnvironment: true, sale: { select: { felIssuerNit: true, branch: { select: brandingSelect } } } },
   })
   const row = sale ?? note
   if (!row) return null
@@ -46,11 +46,9 @@ export async function renderDocumentPdf(uuid: string): Promise<Buffer | null> {
   let xml = (await prisma.felDocumentXml.findUnique({ where: { uuid: id } }))?.xml ?? null
   if (!xml) {
     // Documents certified before we kept the XML: fetch it once and archive it.
-    const cfg = felConfig()
-    const provider = getProvider(cfg)
-    const ctx = contextFor(branch, cfg)
-    if (provider?.xml && ctx) {
-      xml = await provider.xml(id, ctx).catch(() => null)
+    const fel = resolveFel(branch, felConfig(), sale ? sale.felIssuerNit : note!.sale.felIssuerNit)
+    if (fel.ok && fel.provider.xml) {
+      xml = await fel.provider.xml(id, fel.ctx).catch(() => null)
       await saveDteXml(id, xml)
     }
   }
@@ -77,7 +75,7 @@ async function mockModel(saleId: string): Promise<DteModel | null> {
     },
   })
   if (!sale) return null
-  const cfg = felConfig()
+  const cfg = emisorConfig(felConfig(), sale.branch.felNit) ?? felConfig()
   const override = schoolReceiver(sale)
   const doc = buildDteForSale(sale as unknown as BuildSaleInput, { ...cfg, allowCf: true }, { issuedAt: sale.felIssuedAt ?? sale.createdAt, ...(override ? { receiverOverride: override } : {}) })
   return {

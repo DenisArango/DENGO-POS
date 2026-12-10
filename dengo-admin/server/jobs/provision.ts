@@ -32,6 +32,8 @@ export const provisionSchema = z.object({
   aiMonthlyLimit: z.number().int().min(0).max(100_000).nullable(),
   fel: z.object({
     nit: z.string().trim().min(5).max(20),
+    user: z.string().trim().max(80).optional(),
+    password: z.string().max(200).optional(),
     frases: z.string().trim().regex(/^\d+:\d+(,\s*\d+:\d+)*$/, 'Formato: 1:1 o 1:1,2:1'),
     docType: z.enum(['FACT', 'FPEQ']),
     establishment: z.string().trim().min(1).max(5),

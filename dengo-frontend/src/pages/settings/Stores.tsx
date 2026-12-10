@@ -634,7 +634,7 @@ export default function Stores() {
                         onChange={e => setFormData({ ...formData, felEstablishmentCode: e.target.value.trim() })}
                         className="input w-full" placeholder="Ej: 1" />
                     </div>
-                    <p className="sm:col-span-2 text-xs text-gray-600">Cada sucursal es un establecimiento ante la SAT. Con Digifact solo cuenta el código de establecimiento (vacío = DIGIFACT_ESTABLISHMENT del servidor). Con FELplex, cada sucursal es además una «empresa» (vacío = FELPLEX_ENTITY_ID).</p>
+                    <p className="sm:col-span-2 text-xs text-gray-600">Cada sucursal es un establecimiento ante la SAT. Con Digifact cuenta el código de establecimiento (vacío = el del emisor); si las sucursales están a nombre de distintas personas, el NIT con que factura cada una se asigna en el panel de DENGO. Con FELplex, cada sucursal es además una «empresa» (vacío = FELPLEX_ENTITY_ID).</p>
                   </div>
                   <div className="border border-gray-200 rounded-lg p-3 sm:col-span-2 grid sm:grid-cols-[auto_1fr] gap-3 items-start">
                     <div>

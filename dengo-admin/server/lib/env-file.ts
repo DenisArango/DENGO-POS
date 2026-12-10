@@ -11,7 +11,9 @@ export function parseEnv(text: string): Record<string, string> {
   return out
 }
 
-const needsQuotes = (v: string) => /[\s#"'$`\\]/.test(v)
+// Anything outside plain URL-ish characters gets quoted: passwords like `Ux?&1!r!` would
+// otherwise break `source` in bash (& backgrounds, ! expands history, ? globs).
+const needsQuotes = (v: string) => !/^[\w.,:/@%+=-]*$/.test(v)
 // Quoted values use single quotes: the backend's .env reader only strips the surrounding quotes,
 // and the deploy scripts `source` these files in bash, where single quotes keep $ and ` literal.
 const fmt = (k: string, v: string) => {

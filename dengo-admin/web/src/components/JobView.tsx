@@ -118,14 +118,14 @@ export default function JobView({ id, compact = false }: { id: string; compact?:
 
       <div className="flex min-w-0 flex-col gap-5 xl:col-span-7">
         <AnimatePresence>
-          {done && r && (r.adminPassword || r.credentials || r.posUrl || r.summary) && (
+          {done && r && (r.adminPassword || r.directorPassword || r.credentials || r.posUrl || r.url || r.summary || r.release) && (
             <motion.div initial={{ opacity: 0, y: 12, scale: 0.98 }} animate={{ opacity: 1, y: 0, scale: 1 }} transition={{ type: 'spring', stiffness: 260, damping: 22 }}>
               <Tile hover={false} className="p-6 ring-2 ring-emerald-400/40">
                 <div className="mb-4 flex items-center gap-3">
                   <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-emerald-400 to-emerald-600 text-white shadow-md"><PartyPopper className="h-5 w-5" /></span>
                   <div>
-                    <h3 className="font-display text-[18px] font-bold">{job.kind === 'provision' ? 'Cliente listo' : 'Resultado'}</h3>
-                    {(r.adminPassword || r.credentials) && <p className="text-[13px] text-amber-700">Las contraseñas se muestran solo ahora: no se guardan en ningún lado.</p>}
+                    <h3 className="font-display text-[18px] font-bold">{job.kind === 'provision' ? 'Cliente listo' : job.kind === 'nidu-provision' ? 'Colegio listo' : 'Resultado'}</h3>
+                    {(r.adminPassword || r.directorPassword || r.credentials) && <p className="text-[13px] text-amber-700">Las contraseñas se muestran solo ahora: no se guardan en ningún lado.</p>}
                   </div>
                 </div>
                 {r.adminPassword && (
@@ -135,6 +135,21 @@ export default function JobView({ id, compact = false }: { id: string; compact?:
                     <span className="font-mono text-[15px] font-semibold text-ink-950">{r.adminPassword}</span>
                     <CopyButton text={`${r.adminEmail} / ${r.adminPassword}`} />
                   </div>
+                )}
+                {r.directorPassword && (
+                  <div className="well mb-3 flex flex-wrap items-center gap-x-6 gap-y-2 p-4">
+                    <KeyRound className="h-5 w-5 text-coral-500" />
+                    <span className="text-[13px] text-ink-600">Dirección <b className="font-mono text-ink-900">{r.directorEmail}</b></span>
+                    <span className="font-mono text-[15px] font-semibold text-ink-950">{r.directorPassword}</span>
+                    <CopyButton text={`${r.url ?? ''}\n${r.directorEmail} / ${r.directorPassword}`} />
+                    <p className="w-full text-[12px] text-ink-500">Contraseña temporal: en su primer ingreso la cambia y configura su app autenticadora.</p>
+                  </div>
+                )}
+                {r.release && (
+                  <p className="well mb-3 p-4 text-[14px] text-ink-700">
+                    Versión <b className="font-mono">{r.release}</b>: {r.moved} {r.moved === 1 ? 'colegio movido' : 'colegios movidos'}
+                    {Array.isArray(r.failed) && r.failed.length > 0 ? <span className="text-rose-600">; se quedaron en su versión: {r.failed.join(', ')}</span> : null}.
+                  </p>
                 )}
                 {Array.isArray(r.credentials) && r.credentials.length > 0 && (
                   <div className="well mb-3 p-4">
@@ -157,6 +172,8 @@ export default function JobView({ id, compact = false }: { id: string; compact?:
                   {r.posUrl && <a className="btn-soft" href={r.posUrl} target="_blank" rel="noreferrer"><ExternalLink className="h-4 w-4" />Abrir POS</a>}
                   {r.webUrl && <a className="btn-soft" href={r.webUrl} target="_blank" rel="noreferrer"><ExternalLink className="h-4 w-4" />Abrir página</a>}
                   {r.client && <Link className="btn-ink" to={`/clientes/${r.client}`}>Ir a la ficha</Link>}
+                  {r.url && <a className="btn-soft" href={r.url} target="_blank" rel="noreferrer"><ExternalLink className="h-4 w-4" />Abrir el colegio</a>}
+                  {r.school && <Link className="btn-ink" to={`/colegios/${r.school}`}>Ir a la ficha del colegio</Link>}
                 </div>
               </Tile>
             </motion.div>

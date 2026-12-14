@@ -70,6 +70,32 @@ El botón **Desplegar** actualiza a los clientes, no al panel. Para actualizar e
 cd ~/dengo/app/dengo-admin && npm install && npm run build && pm2 restart dengo-admin
 ```
 
+## Colegios de Nidu
+
+El panel también da de alta y opera los colegios de **Nidu** (la plataforma escolar), en la pantalla **Colegios (Nidu)**. Viven aparte de los clientes de DENGO, en `~/nidu`, y las operaciones de DENGO (desplegar, propagar llaves, métricas y licencias) nunca los tocan:
+
+```
+~/nidu/repo/              clon del repositorio de Nidu
+~/nidu/releases/<commit>/ una versión compilada por despliegue (se conservan 3 y las que usa algún colegio)
+~/nidu/current            → la versión con la que nacen los colegios nuevos
+~/nidu/schools/<código>/  .env (0600), colegio.json, files/ y app → la versión que corre ese colegio
+~/nidu/backups/           pg_dump y archivos de cada colegio
+```
+
+Preparación (una vez; la pantalla **Servidor** revisa cada punto):
+
+1. `sudo corepack enable && corepack prepare pnpm@11.24.0 --activate` (Nidu compila con pnpm).
+2. Una llave de despliegue para el repositorio privado: `ssh-keygen -t ed25519 -N '' -f ~/.ssh/nidu_deploy`, la pública en GitHub → nidu → *Deploy keys*, y en `~/.ssh/config` un `Host github.com` con `IdentityFile ~/.ssh/nidu_deploy`.
+3. En el `.env` del panel: `NIDU_REPO`, `NIDU_DOMAIN` (por defecto `dengogt.com`) y el correo (`NIDU_SMTP_URL`, `NIDU_MAIL_FROM`). Después `pm2 restart dengo-admin`.
+4. DNS: un registro comodín `*.dengogt.com` (tipo A) hacia la IP del servidor. Con él, cada colegio nuevo tiene HTTPS al instante. Un colegio con dominio propio apunta su registro a la misma IP.
+5. **Desplegar Nidu** una vez (pantalla Colegios). Después ya se pueden dar de alta colegios.
+
+**Alta:** nombre, código (es el subdominio y la base), dominio propio opcional, colores y dirección. El panel crea la base `nidu_<código>` con dos roles (el dueño, para migraciones, y `_app`, con el que corre la API y que no puede alterar la bitácora), escribe el `.env`, corre `prisma migrate deploy` (nunca `db push`), aplica los permisos, configura el colegio, crea la cuenta de dirección (contraseña temporal que se muestra una sola vez), arranca `nidu-<código>` en pm2, espera `/api/health` y aplica Caddy con los encabezados de seguridad. Si algo falla, se deshace en orden inverso.
+
+**Desplegar Nidu:** trae `origin/main`, lo extrae en `releases/<commit>`, instala y compila una sola vez, y luego mueve **cada colegio por separado**: respaldo, migración como dueño, permisos, enlace `app` a la versión nueva, `pm2 reload` y salud. Si un colegio falla, se queda en su versión anterior (su base y su código siguen coincidiendo) y los demás siguen. Al final, `current` pasa a la versión nueva.
+
+**Por colegio:** reiniciar, respaldar (base y archivos), aplicar el dominio, archivar o reactivar (nada se borra), limpiar las lecturas de más de 2 años de la bitácora y restablecer la app autenticadora de alguien que perdió el teléfono (también de dirección).
+
 ## Lo que hay que saber
 
 - **Variedades Dayana** aparece sola: el panel lee `clients/*/.env`. Su Caddy sigue en el Caddyfile principal (se ve como «Caddy a mano»). Guarda su ficha desde el panel para completarla.

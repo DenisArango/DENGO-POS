@@ -4,6 +4,7 @@ import Icon from '../../components/Icon.astro'
 import Cielo from '../../components/Cielo.astro'
 import { SITE, SOLUCIONES } from '../../content/site'
 import { whatsappUrl } from '../../lib/whatsapp'
+import { PRECIO, mensajePlan, ticketHtml, quetzales, type Plan } from '../../lib/precio'
 
 const pos = SOLUCIONES.find((s) => s.slug === 'punto-de-venta')!
 const wa = whatsappUrl('Hola DENGO, quiero cotizar el punto de venta.')
@@ -16,6 +17,24 @@ const CAPTURAS = [
 ]
 // one colour per feature, like the coloured tiles of the system itself
 const TONOS = ['#e9a24b', '#3cd282', '#60aae6', '#d87f53', '#f2c230', '#b48cf0', '#ef7b8f']
+// the price builder: three dials and a till ticket that adds itself up (prices live in lib/precio.ts)
+const PLAN_INICIAL: Plan = { sucursales: 1, fel: 0, ia: 0, portal: 0, web: false, anual: false }
+const PERILLAS = [
+  { grupo: 'Cada mes', clave: 'sucursales', icono: 'store', tono: '#3b8fd6', titulo: 'Sucursales', valor: '1', unidad: 'sucursal',
+    ayuda: `La primera viene incluida. Cada sucursal extra suma ${quetzales(PRECIO.sucursal)} al mes.` },
+  { clave: 'fel', icono: 'receipt', tono: '#23a565', titulo: 'Facturación FEL', valor: 'Sin FEL', unidad: '',
+    ayuda: `Facturas certificadas ante la SAT desde la caja. Cada ${PRECIO.fel.facturasAlAno.toLocaleString('en-US')} al año (unas ${Math.round(PRECIO.fel.facturasAlAno / 12)} al mes) suman ${quetzales(PRECIO.fel.porPaquete)} al mes.` },
+  { clave: 'ia', icono: 'sparkles', tono: '#9a6be0', titulo: 'Analista con IA', valor: 'Sin IA', unidad: '',
+    ayuda: `Preguntas en español y tus datos responden. Cada ${PRECIO.ia.preguntasAlMes} preguntas al mes suman ${quetzales(PRECIO.ia.porPaquete)} al mes.` },
+  { grupo: 'Opcionales', clave: 'portal', icono: 'list', tono: '#e08a2e', titulo: 'Portal de pedidos y listas', valor: 'Sin portal', unidad: '',
+    ayuda: `Tus clientes y los maestros arman sus pedidos y listas en línea, y tú los recibes en orden. ${quetzales(PRECIO.portal.porMes)} solo en los meses de temporada, más ${quetzales(PRECIO.portal.implementacion)} de implementación.` },
+] as const
+const INTERRUPTORES = [
+  { clave: 'web', icono: 'globe', tono: '#d4566e', titulo: 'Página web',
+    ayuda: 'Tu página con tu marca, promociones y cupones QR que se canjean en caja. La cotizamos aparte, según lo que necesites.' },
+  { grupo: 'Forma de pago', clave: 'anual', icono: 'calendar', tono: '#18485f', titulo: 'Contrato de 12 meses',
+    ayuda: `Firmas por un año y los primeros ${PRECIO.anual.mesesGratis} meses no pagas la mensualidad.` },
+] as const
 ---
 <Base title="Punto de venta" description={pos.resumen}>
   <Cielo />
@@ -29,6 +48,7 @@ const TONOS = ['#e9a24b', '#3cd282', '#60aae6', '#d87f53', '#f2c230', '#b48cf0',
       <div class="acciones">
         <a class="boton" href={cotizar}>Cotiza tu punto de venta</a>
         <a class="boton boton--wa" href={wa} rel="noopener" target="_blank"><Icon name="whatsapp" />{SITE.contacto.whatsappLabel}</a>
+        <a class="enlace" href="#precio">¿Cuánto cuesta? Calcúlalo</a>
       </div>
     </div>
     <ul class="notas" aria-label="Lo que nos dicen los dueños">
@@ -78,6 +98,63 @@ const TONOS = ['#e9a24b', '#3cd282', '#60aae6', '#d87f53', '#f2c230', '#b48cf0',
     </div>
   </section>
 
+  <!-- ── late morning: build your plan, the ticket adds itself up -->
+  <section class="precio" id="precio" data-hora="manana" data-claro aria-labelledby="precio-titulo">
+    <header class="encabezado">
+      <h2 id="precio-titulo">¿Cuánto cuesta?</h2>
+      <p>Empiezas con {quetzales(PRECIO.base)} al mes por una sucursal, con usuarios ilimitados: todos tus cajeros y vendedores entran sin pagar más. Suma lo que tu negocio necesita y el ticket se arma solo.</p>
+    </header>
+    <div class="armador" data-precio>
+      <div class="perillas">
+        {PERILLAS.map((k) => (
+          <Fragment>
+            {'grupo' in k && <p class="grupo">{k.grupo}</p>}
+            <fieldset class="perilla" data-perilla={k.clave} style={`--tono:${k.tono}`}>
+              <legend class="sr-only">{k.titulo}</legend>
+              <span class="perilla-icono"><Icon name={k.icono} /></span>
+              <div class="perilla-texto">
+                <p class="perilla-titulo" aria-hidden="true">{k.titulo}</p>
+                <p class="perilla-ayuda">{k.ayuda}</p>
+              </div>
+              <div class="contador">
+                <button type="button" data-paso="-1" aria-label={`Menos: ${k.titulo.toLowerCase()}`} disabled><Icon name="minus" /></button>
+                <output aria-live="polite"><b data-valor>{k.valor}</b><small data-unidad>{k.unidad}</small></output>
+                <button type="button" data-paso="1" aria-label={`Más: ${k.titulo.toLowerCase()}`}><Icon name="plus" /></button>
+              </div>
+            </fieldset>
+          </Fragment>
+        ))}
+        {INTERRUPTORES.map((k) => (
+          <Fragment>
+            {'grupo' in k && <p class="grupo">{k.grupo}</p>}
+            <label class="perilla interruptor" style={`--tono:${k.tono}`}>
+              <span class="perilla-icono"><Icon name={k.icono} /></span>
+              <span class="perilla-texto">
+                <span class="perilla-titulo">{k.titulo}</span>
+                <span class="perilla-ayuda">{k.ayuda}</span>
+              </span>
+              <input type="checkbox" role="switch" data-interruptor={k.clave} />
+            </label>
+          </Fragment>
+        ))}
+      </div>
+
+      <figure class="ticket" aria-label="Tu plan">
+        <div class="ticket-papel">
+          <p class="t-negocio">DENGO</p>
+          <p class="t-tipo">TU PLAN</p>
+          <p class="t-dato">Usuarios ilimitados</p>
+          <hr />
+          <div data-cuenta set:html={ticketHtml(PLAN_INICIAL)} />
+        </div>
+        <figcaption>
+          <a class="boton boton--wa" data-pedir href={whatsappUrl(mensajePlan(PLAN_INICIAL))} rel="noopener" target="_blank"><Icon name="whatsapp" />Pedir este plan</a>
+          <span>Precios en quetzales.</span>
+        </figcaption>
+      </figure>
+    </div>
+  </section>
+
   <!-- ── noon: close the notebook -->
   <section class="cierre" data-hora="mediodia" data-claro aria-labelledby="cierre-titulo">
     <h2 id="cierre-titulo">Cierra el cuaderno</h2>
@@ -93,6 +170,63 @@ const TONOS = ['#e9a24b', '#3cd282', '#60aae6', '#d87f53', '#f2c230', '#b48cf0',
   import { cuaderno } from '../../components/cuaderno'
   const root = document.querySelector<HTMLElement>('.cuaderno')
   if (root) cuaderno(root)
+
+  import { PRECIO, LIMITES, mensajePlan, ticketHtml, type Plan } from '../../lib/precio'
+  import { whatsappUrl } from '../../lib/whatsapp'
+  const armador = document.querySelector<HTMLElement>('[data-precio]')
+  if (armador) {
+    type Contable = keyof typeof LIMITES
+    const plan: Plan = { sucursales: 1, fel: 0, ia: 0, portal: 0, web: false, anual: false }
+    const miles = (n: number) => n.toLocaleString('en-US')
+    const mostrar: Record<Contable, (n: number) => [string, string]> = {
+      sucursales: (n) => [String(n), n === 1 ? 'sucursal' : 'sucursales'],
+      fel: (n) => (n === 0 ? ['Sin FEL', ''] : [miles(n * PRECIO.fel.facturasAlAno), 'facturas al año']),
+      ia: (n) => (n === 0 ? ['Sin IA', ''] : [miles(n * PRECIO.ia.preguntasAlMes), 'preguntas al mes']),
+      portal: (n) => (n === 0 ? ['Sin portal', ''] : [String(n), n === 1 ? 'mes al año' : 'meses al año']),
+    }
+    const cuenta = armador.querySelector<HTMLElement>('[data-cuenta]')!
+    const pedir = armador.querySelector<HTMLAnchorElement>('[data-pedir]')!
+
+    const pintar = () => {
+      const antes = new Set([...cuenta.querySelectorAll<HTMLElement>('[data-k]')].map((el) => el.dataset.k))
+      const total = cuenta.querySelector('[data-total]')?.textContent
+      cuenta.innerHTML = ticketHtml(plan)
+      cuenta.querySelectorAll<HTMLElement>('[data-k]').forEach((el) => { if (!antes.has(el.dataset.k)) el.classList.add('nueva') })
+      const nuevo = cuenta.querySelector<HTMLElement>('[data-total]')!
+      if (total && total !== nuevo.textContent) nuevo.classList.add('salta')
+      pedir.href = whatsappUrl(mensajePlan(plan))
+      armador.querySelectorAll<HTMLElement>('[data-perilla]').forEach((f) => {
+        const k = f.dataset.perilla as Contable
+        const [valor, unidad] = mostrar[k](plan[k])
+        f.querySelector('[data-valor]')!.textContent = valor
+        f.querySelector('[data-unidad]')!.textContent = unidad
+        const [min, max] = LIMITES[k]
+        f.querySelector<HTMLButtonElement>('[data-paso="-1"]')!.disabled = plan[k] <= min
+        f.querySelector<HTMLButtonElement>('[data-paso="1"]')!.disabled = plan[k] >= max
+        f.classList.toggle('encendida', plan[k] > min)
+      })
+    }
+
+    armador.addEventListener('click', (e) => {
+      const b = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-paso]')
+      if (!b || b.disabled) return
+      const k = b.closest<HTMLElement>('[data-perilla]')!.dataset.perilla as Contable
+      const [min, max] = LIMITES[k]
+      // the portal starts at a typical school season, not at one lonely month
+      const paso = k === 'portal' && plan.portal === 0 && b.dataset.paso === '1' ? 4 : Number(b.dataset.paso)
+      plan[k] = Math.min(max, Math.max(min, plan[k] + paso))
+      pintar()
+    })
+    armador.addEventListener('change', (e) => {
+      const c = e.target as HTMLInputElement
+      if (!c.dataset.interruptor) return
+      plan[c.dataset.interruptor as 'web' | 'anual'] = c.checked
+      pintar()
+    })
+    // a reload can keep the checkboxes ticked: start from what the page shows
+    armador.querySelectorAll<HTMLInputElement>('[data-interruptor]').forEach((c) => { plan[c.dataset.interruptor as 'web' | 'anual'] = c.checked })
+    pintar()
+  }
 </script>
 
 <style>
@@ -186,6 +320,88 @@ const TONOS = ['#e9a24b', '#3cd282', '#60aae6', '#d87f53', '#f2c230', '#b48cf0',
   .incluye li::before { content: ''; width: 0.7rem; height: 0.7rem; border-radius: 50%; background: var(--tono); box-shadow: 0 0 0 4px color-mix(in srgb, var(--tono) 22%, transparent); }
   .incluye li:hover { transform: translateY(-3px) rotate(-1deg); }
 
+  /* ── late morning: the price builder */
+  .precio { padding: clamp(5rem, 12vh, 8rem) var(--gutter); color: var(--tinta); }
+  .precio > * { max-width: 80rem; margin-inline: auto; }
+  .precio .encabezado p { max-width: 46rem; }
+  .armador { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(18rem, 0.75fr); gap: clamp(2rem, 5vw, 4.5rem); align-items: start; }
+  .perillas { display: grid; gap: 1rem; }
+  .grupo { font: 700 0.82rem/1 var(--f-titulo); letter-spacing: 0.14em; text-transform: uppercase; color: #4b6170; margin-top: 1rem; }
+  .grupo:first-child { margin-top: 0; }
+  .perilla {
+    margin: 0; min-width: 0; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 1rem 1.25rem;
+    padding: 1.25rem 1.4rem; border: 1px solid rgba(18, 48, 63, 0.08); border-radius: 20px; background: #fffdf6;
+    box-shadow: 0 16px 30px -22px rgba(16, 35, 46, 0.7); transition: border-color 0.3s, box-shadow 0.3s;
+  }
+  .perilla.encendida, .interruptor:has(input:checked) { border-color: color-mix(in srgb, var(--tono) 45%, transparent); box-shadow: 0 18px 36px -22px color-mix(in srgb, var(--tono) 90%, black); }
+  .perilla-icono {
+    display: grid; place-items: center; width: 3rem; height: 3rem; border-radius: 14px; color: var(--tono);
+    background: color-mix(in srgb, var(--tono) 14%, #fffdf6); transition: background-color 0.3s, color 0.3s, transform 0.4s cubic-bezier(.34, 1.56, .64, 1);
+  }
+  .perilla.encendida .perilla-icono, .interruptor:has(input:checked) .perilla-icono { background: var(--tono); color: #fff; transform: rotate(-6deg); }
+  .perilla-icono svg { width: 1.5rem; height: 1.5rem; }
+  .perilla-texto { display: grid; gap: 0.25rem; }
+  .perilla-titulo { font: 800 1.35rem/1.05 var(--f-titulo); font-variation-settings: 'wdth' 84; color: #12303f; }
+  .perilla-ayuda { font-size: 0.98rem; line-height: 1.45; color: #2f4552; }
+  .contador { display: grid; grid-template-columns: 2.75rem 7.5rem 2.75rem; align-items: center; justify-items: center; }
+  .contador button {
+    display: grid; place-items: center; width: 2.75rem; height: 2.75rem; border-radius: 50%; cursor: pointer; padding: 0;
+    border: 1.5px solid color-mix(in srgb, var(--tono) 55%, transparent); background: #fff; color: color-mix(in srgb, var(--tono) 80%, black);
+    transition: background-color 0.2s, color 0.2s, transform 0.2s cubic-bezier(.16, 1, .3, 1);
+  }
+  .contador button svg { width: 1.2rem; height: 1.2rem; }
+  .contador button:hover:not(:disabled) { background: var(--tono); color: #fff; }
+  .contador button:active:not(:disabled) { transform: scale(0.9); }
+  .contador button:disabled { opacity: 0.35; cursor: default; }
+  .contador output { display: grid; justify-items: center; text-align: center; line-height: 1.1; }
+  .contador b { font: 800 1.45rem/1 var(--f-titulo); font-variation-settings: 'wdth' 80; color: #12303f; font-variant-numeric: tabular-nums; }
+  .contador small { font-size: 0.78rem; color: #4b6170; min-height: 1em; }
+
+  /* on/off cards: a switch in place of the counter */
+  .interruptor { cursor: pointer; }
+  .interruptor input {
+    appearance: none; margin: 0 0.6rem 0 0; width: 3.4rem; height: 2rem; border-radius: 999px; cursor: pointer; position: relative;
+    background: #d9dcd6; transition: background-color 0.25s;
+  }
+  .interruptor input::after {
+    content: ''; position: absolute; top: 0.2rem; left: 0.2rem; width: 1.6rem; height: 1.6rem; border-radius: 50%; background: #fff;
+    box-shadow: 0 2px 6px rgba(16, 35, 46, 0.3); transition: translate 0.3s cubic-bezier(.34, 1.56, .64, 1);
+  }
+  .interruptor input:checked { background: var(--tono); }
+  .interruptor input:checked::after { translate: 1.4rem 0; }
+
+  /* the till ticket, same paper as the FEL page; its body is rendered by ticketHtml, hence :global */
+  .ticket { margin: 0; position: sticky; top: 6rem; display: grid; gap: 1.2rem; justify-items: center; }
+  .ticket-papel {
+    width: min(100%, 23rem); padding: 1.5rem 1.4rem 1.8rem; color: #1b2328; background: #fbfaf5;
+    font: 500 0.9rem/1.45 ui-monospace, 'Cascadia Mono', 'Consolas', monospace; rotate: 1deg;
+    box-shadow: 0 40px 70px -34px rgba(16, 35, 46, 0.75);
+    clip-path: polygon(0 0, 100% 0, 100% calc(100% - 8px), 95% 100%, 90% calc(100% - 8px), 85% 100%, 80% calc(100% - 8px), 75% 100%, 70% calc(100% - 8px), 65% 100%, 60% calc(100% - 8px), 55% 100%, 50% calc(100% - 8px), 45% 100%, 40% calc(100% - 8px), 35% 100%, 30% calc(100% - 8px), 25% 100%, 20% calc(100% - 8px), 15% 100%, 10% calc(100% - 8px), 5% 100%, 0 calc(100% - 8px));
+  }
+  .ticket-papel :global(p) { margin: 0; }
+  .ticket-papel :global(hr) { border: 0; border-top: 1px dashed #9aa4a8; margin: 0.8rem 0; }
+  .t-negocio { font: 800 1.3rem/1.1 var(--f-titulo); font-variation-settings: 'wdth' 84; text-align: center; color: #18485f; }
+  .t-tipo { text-align: center; font-weight: 700; letter-spacing: 0.18em; font-size: 0.78rem; margin-top: 0.3rem !important; }
+  .t-dato { text-align: center; font-size: 0.76rem; color: #5d6a71; }
+  .ticket-papel :global(.t-seccion) { font-size: 0.7rem; font-weight: 700; letter-spacing: 0.16em; text-transform: uppercase; color: #5d6a71; margin: 0.9rem 0 0.45rem !important; }
+  .ticket-papel :global(.t-seccion:first-child) { margin-top: 0 !important; }
+  .ticket-papel :global(.t-lineas) { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.55rem; }
+  .ticket-papel :global(.t-lineas li) { display: flex; justify-content: space-between; gap: 1rem; }
+  .ticket-papel :global(.t-lineas small) { display: block; font-size: 0.76rem; color: #5d6a71; }
+  .ticket-papel :global(.t-descuento) { color: #1f7a4f; font-weight: 700; }
+  .ticket-papel :global(.t-total) { display: flex; justify-content: space-between; font-weight: 800; font-size: 1.15rem; margin-top: 0.7rem !important; padding-top: 0.6rem; border-top: 1px dashed #9aa4a8; }
+  .ticket-papel :global(.t-ano) { display: flex; justify-content: space-between; font-weight: 800; margin-top: 0.6rem !important; }
+  .ticket-papel :global(.t-anual) { display: flex; justify-content: space-between; font-size: 0.82rem; color: #5d6a71; margin-top: 0.2rem !important; }
+  .ticket-papel :global(.t-nota) { margin-top: 0.8rem !important; font-size: 0.8rem; color: #b5523a; font-weight: 700; }
+  .ticket-papel :global([data-total]) { display: inline-block; font-variant-numeric: tabular-nums; }
+  .ticket figcaption { display: grid; justify-items: center; gap: 0.6rem; font-size: 0.9rem; color: #3c5361; }
+  @media (prefers-reduced-motion: no-preference) {
+    .ticket-papel :global(.nueva) { animation: imprime-linea 0.5s steps(6, end) both; }
+    @keyframes imprime-linea { from { clip-path: inset(0 0 100% 0); opacity: 0.4; } to { clip-path: inset(0 0 0 0); opacity: 1; } }
+    .ticket-papel :global(.salta) { animation: salta 0.35s cubic-bezier(.34, 1.56, .64, 1); }
+    @keyframes salta { 40% { transform: translateY(-3px) scale(1.08); color: #b5523a; } }
+  }
+
   /* ── noon */
   .cierre { color: #1d1206; display: grid; gap: 1.3rem; justify-items: start; padding-inline: max(var(--gutter), calc((100% - 80rem) / 2)); }
   .cierre > * { margin-inline: 0; }
@@ -210,5 +426,12 @@ const TONOS = ['#e9a24b', '#3cd282', '#60aae6', '#d87f53', '#f2c230', '#b48cf0',
     .cuaderno--quieto .pasos li { display: grid; margin-bottom: 1rem; }
     .capturas figure, .capturas li:nth-child(even) figure { grid-template-columns: 1fr; }
     .capturas li:nth-child(even) img { order: 0; }
+    .armador { grid-template-columns: 1fr; }
+    .ticket { position: static; }
+  }
+  @media (max-width: 560px) {
+    .perilla { grid-template-columns: auto minmax(0, 1fr); padding: 1.1rem; }
+    .interruptor { grid-template-columns: auto minmax(0, 1fr) auto; }
+    .contador { grid-column: 1 / -1; justify-self: stretch; grid-template-columns: 2.75rem 1fr 2.75rem; }
   }
 </style>

@@ -23,6 +23,8 @@ export interface NiduOverview {
   hasRepo: boolean
   hasSmtp: boolean
   schools: School[]
+  /** Room for one more school (Postgres connections and memory); null without PG_ADMIN_URL. */
+  capacity: { ok: boolean; reason: string | null; connections: { used: number; max: number }; freeMb: number } | null
 }
 
 export interface SchoolDetail extends School {

@@ -83,10 +83,42 @@ async function niduCli(ctx: StepCtx, school: { dir: string; app: string; ownerUr
   return result
 }
 
+/** Memory per school (Nidu's ADR 0002, T18): about 150 MB in use; pm2 restarts it past 300 MB. */
+export const SCHOOL_MEMORY_MB = 300
 const pm2Start = (school: { code: string; dir: string; app: string }) => [
   'start', join(apiDir(school.app), 'dist', 'server.js'),
-  '--name', pm2Name(school.code), '--cwd', school.dir, `--node-args=--env-file=${join(school.dir, '.env')}`,
+  '--name', pm2Name(school.code), '--cwd', school.dir,
+  `--node-args=--env-file=${join(school.dir, '.env')} --max-old-space-size=256`,
+  '--max-memory-restart', `${SCHOOL_MEMORY_MB}M`,
 ]
+
+/** Connections each school may hold (DB_POOL_MAX in its .env). */
+export const SCHOOL_POOL = 5
+
+/**
+ * Room for one more school (T18): Postgres connections in use plus the new pool must stay
+ * under 85% of max_connections, and the machine needs the school's memory free. Measured,
+ * not estimated, so DENGO's own processes count as they really are.
+ */
+export async function capacityFor(c: Config): Promise<{ ok: boolean; reason: string | null; connections: { used: number; max: number }; freeMb: number }> {
+  const { adminDb } = await import('../lib/pgadmin.js')
+  const { freemem } = await import('node:os')
+  const { used, max } = await adminDb(c, async (db) => {
+    const r = await db.query<{ used: string; max: string }>("SELECT (SELECT count(*) FROM pg_stat_activity)::text AS used, current_setting('max_connections') AS max")
+    return { used: Number(r.rows[0]!.used), max: Number(r.rows[0]!.max) }
+  })
+  const freeMb = Math.round(freemem() / 1024 / 1024)
+  // Every school may open its whole pool at once; count them all, not just this one.
+  const schools = (await listSchools(c)).filter((s) => !s.file.archived).length
+  const reserved = (schools + 1) * SCHOOL_POOL
+  if (used + SCHOOL_POOL > max * 0.85 || reserved > max * 0.6) {
+    return { ok: false, reason: `PostgreSQL está cerca de su límite: ${used} de ${max} conexiones en uso y ${schools} colegios con ${SCHOOL_POOL} cada uno. Sube max_connections o usa otro servidor (ADR 0002 de Nidu).`, connections: { used, max }, freeMb }
+  }
+  if (c.mode !== 'simulate' && freeMb < SCHOOL_MEMORY_MB) {
+    return { ok: false, reason: `Quedan ${freeMb} MB de RAM libres y un colegio puede usar hasta ${SCHOOL_MEMORY_MB} MB.`, connections: { used, max }, freeMb }
+  }
+  return { ok: true, reason: null, connections: { used, max }, freeMb }
+}
 
 async function waitHealthy(c: Config, ctx: StepCtx, port: number, seconds = 30) {
   for (let i = 0; i < seconds; i++) {
@@ -127,6 +159,9 @@ export function niduProvisionSteps(c: Config, input: NiduProvisionInput): Step[]
         const dir = schoolDir(c, input.code)
         if (existsSync(dir)) throw new Error(`Ya existe la carpeta del colegio ${input.code}`)
         if (await niduDbExists(c, input.code)) throw new Error(`Ya existe la base ${p.db} o uno de sus roles`)
+        const room = await capacityFor(c)
+        ctx.log(`  Capacidad: ${room.connections.used}/${room.connections.max} conexiones en uso · ${room.freeMb} MB libres`)
+        if (!room.ok) throw new Error(room.reason!)
         const ownerPassword = hex(24)
         const appPassword = hex(24)
         ctx.secret(ownerPassword); ctx.secret(appPassword)

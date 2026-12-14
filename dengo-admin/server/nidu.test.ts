@@ -114,3 +114,16 @@ test('nidu: la ficha nunca muestra contraseñas de bases, SMTP ni llaves', () =>
   assert.equal(masked.PORT, '5101')
   assert.match(masked.SMTP_URL!, /^smtp:\/\/resend:••••@smtp\.resend\.com:587$/)
 })
+
+test('nidu: cada colegio arranca con límite de memoria y su .env', async () => {
+  const { niduProvisionSteps } = await import('./jobs/nidu.js')
+  const steps = niduProvisionSteps(cfg(), input())
+  const pm2 = steps.find((st) => st.id === 'pm2')!
+  const calls: string[][] = []
+  await pm2.run({ data: { dir: '/n/schools/lospinos', app: '/n/schools/lospinos/app' }, sh: async (_cmd: string, args: string[]) => { calls.push(args); return { code: 0, out: '' } } } as never)
+  const start = calls[0]!
+  assert.equal(start[0], 'start')
+  assert.ok(start.includes('--max-memory-restart') && start[start.indexOf('--max-memory-restart') + 1] === '300M')
+  assert.ok(start.some((a) => a.startsWith('--node-args=--env-file=') && a.includes('--max-old-space-size=256')))
+  assert.equal(start[start.indexOf('--name') + 1], 'nidu-lospinos')
+})

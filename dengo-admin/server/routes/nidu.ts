@@ -9,7 +9,7 @@ import { currentRelease, listSchools, pm2Name, readSchool, type SchoolRecord } f
 import type { Step } from '../jobs/engine.js'
 import {
   niduArchiveSteps, niduBackupSteps, niduCaddySteps, niduDeploySteps, niduProvisionSchema, niduProvisionSteps, niduPurgeSteps,
-  niduResetTotpSteps, niduRestartSteps, niduUnarchiveSteps, planSchool,
+  niduResetTotpSteps, niduRestartSteps, niduUnarchiveSteps, planSchool, capacityFor,
 } from '../jobs/nidu.js'
 
 const issues = (e: { issues: { path: (string | number)[]; message: string }[] }) =>
@@ -43,6 +43,7 @@ export async function niduRoutes(app: FastifyInstance, { config }: { config: Con
       hasRepo: !!config.nidu.repoUrl,
       hasSmtp: !!config.nidu.smtpUrl && !!config.nidu.mailFrom,
       schools: await Promise.all(records.map((r) => summary(r, procs))),
+      capacity: await capacityFor(config).catch(() => null),
     }
   })
 

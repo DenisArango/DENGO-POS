@@ -76,7 +76,13 @@ export default function Schools() {
           )}
         </div>
       )}
-      {data?.release && <p className="mt-5 text-[12px] text-ink-500">Versión para colegios nuevos: <span className="font-mono">{data.release.slice(0, 7)}</span></p>}
+      {data && (
+        <p className="mt-5 flex flex-wrap gap-x-5 gap-y-1 text-[12px] text-ink-500">
+          {data.release && <span>Versión para colegios nuevos: <span className="font-mono">{data.release.slice(0, 7)}</span></span>}
+          {data.capacity && <span>PostgreSQL: {data.capacity.connections.used} de {data.capacity.connections.max} conexiones en uso · {data.capacity.freeMb} MB de RAM libres</span>}
+        </p>
+      )}
+      {data?.capacity && !data.capacity.ok && <p className="mt-2 text-[13px] font-semibold text-rose-600">{data.capacity.reason}</p>}
     </div>
   )
 }

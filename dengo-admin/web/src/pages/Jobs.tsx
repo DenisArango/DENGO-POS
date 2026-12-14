@@ -10,6 +10,8 @@ import { JobIcon } from './Dashboard'
 const KIND: Record<string, string> = {
   provision: 'Alta', restart: 'Reinicio', backup: 'Respaldo', caddy: 'Dominio', archive: 'Archivo', unarchive: 'Reactivación',
   deploy: 'Despliegue', propagate: 'Claves', migration: 'Importación', 'migration-dry': 'Revisión',
+  'nidu-provision': 'Alta de colegio', 'nidu-deploy': 'Despliegue Nidu', 'nidu-restart': 'Reinicio', 'nidu-backup': 'Respaldo',
+  'nidu-caddy': 'Dominio', 'nidu-archive': 'Archivo', 'nidu-unarchive': 'Reactivación', 'nidu-purge-audit': 'Bitácora', 'nidu-reset-totp': 'Autenticador',
 }
 
 export default function Jobs() {

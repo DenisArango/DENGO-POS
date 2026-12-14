@@ -1,6 +1,6 @@
 import { NavLink, Outlet, useLocation } from 'react-router-dom'
 import { motion, AnimatePresence } from 'motion/react'
-import { LayoutGrid, PlusCircle, Server, ListChecks, LogOut, FlaskConical } from 'lucide-react'
+import { LayoutGrid, PlusCircle, Server, ListChecks, LogOut, FlaskConical, GraduationCap } from 'lucide-react'
 import { api } from '../lib/api'
 import { useMode } from '../lib/useMode'
 
@@ -17,6 +17,7 @@ export function DengoSymbol({ className = 'h-8 w-8', stroke = '#1E4D68' }: { cla
 const NAV = [
   { to: '/', label: 'Clientes', icon: LayoutGrid, end: true },
   { to: '/nuevo', label: 'Nuevo cliente', icon: PlusCircle },
+  { to: '/colegios', label: 'Colegios (Nidu)', icon: GraduationCap },
   { to: '/trabajos', label: 'Trabajos', icon: ListChecks },
   { to: '/servidor', label: 'Servidor', icon: Server },
 ]

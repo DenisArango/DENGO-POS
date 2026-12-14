@@ -45,6 +45,7 @@ export async function serverInfo(c: Config, sh: Sh): Promise<ServerInfo> {
   const importLine = `import ${c.caddyDir}/*.caddy`
   const sudo = sim ? { code: 0, out: '' } : await sh('sudo', ['-n', '-l'])
   const pgOk = await pgReachable(c)
+  const pnpm = sim ? { code: 0, out: '' } : await sh('pnpm', ['-v'])
 
   const setup = [
     { id: 'folders', label: 'Carpetas de DENGO', ok: existsSync(c.clientsDir), hint: `mkdir -p ${c.clientsDir} ${c.backupsDir} ${c.caddyDir}` },
@@ -59,6 +60,18 @@ pm2 restart dengo-admin` },
     { id: 'digifact', label: 'Usuario de Digifact (facturación)', ok: !!c.globals.digifactUser && !!c.globals.digifactPassword, hint: `nano ${c.adminDir}/.env   → DIGIFACT_USER=… y DIGIFACT_PASSWORD=…
 pm2 restart dengo-admin
 Luego: Servidor → «Pasar a todos los clientes»` },
+    { id: 'nidu-repo', label: 'Nidu: repositorio para desplegar', ok: !!c.nidu.repoUrl,
+      hint: `ssh-keygen -t ed25519 -N '' -f ~/.ssh/nidu_deploy && cat ~/.ssh/nidu_deploy.pub   → GitHub: nidu → Settings → Deploy keys
+Luego en ${c.adminDir}/.env:
+NIDU_REPO=git@github.com:DenisArango/nidu.git
+(y en ~/.ssh/config: Host github.com → IdentityFile ~/.ssh/nidu_deploy)
+pm2 restart dengo-admin` },
+    { id: 'pnpm', label: 'Nidu: pnpm para compilar', ok: pnpm.code === 0, hint: 'sudo corepack enable && corepack prepare pnpm@11.24.0 --activate' },
+    { id: 'nidu-smtp', label: 'Nidu: correo de los colegios (SMTP)', ok: !!c.nidu.smtpUrl && !!c.nidu.mailFrom,
+      hint: `En ${c.adminDir}/.env (Resend, Amazon SES o Brevo, con el dominio verificado):
+NIDU_SMTP_URL=smtp://<usuario>:<clave>@smtp.resend.com:587
+NIDU_MAIL_FROM=no-responder@${c.nidu.domain}
+pm2 restart dengo-admin; luego reinicia cada colegio desde su ficha` },
   ]
 
   return {

@@ -6,6 +6,7 @@ import { parseEnv } from './env-file.js'
 import { splitPascal } from './names.js'
 import { pm2List } from './pm2.js'
 import { shellFor } from './runtime.js'
+import { schoolPorts } from './nidu.js'
 
 export interface Contact { name?: string; phone?: string; email?: string }
 
@@ -101,6 +102,8 @@ export async function takenPorts(c: Config, except?: string): Promise<Set<number
     if (except && (p.name === except || p.name === `${except}-web`)) continue
     if (p.port) s.add(p.port)
   }
+  // Nidu schools share the machine: their ports are taken too.
+  for (const p of await schoolPorts(c)) s.add(p)
   return s
 }
 

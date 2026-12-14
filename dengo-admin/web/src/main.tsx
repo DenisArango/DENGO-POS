@@ -13,6 +13,9 @@ import NewClient from './pages/NewClient'
 import JobPage from './pages/JobPage'
 import Jobs from './pages/Jobs'
 import ServerPage from './pages/ServerPage'
+import Schools from './pages/Schools'
+import NewSchool from './pages/NewSchool'
+import SchoolPage from './pages/SchoolPage'
 import Migration from './pages/Migration'
 import { Spinner } from './components/ui'
 
@@ -40,6 +43,9 @@ function App() {
             <Route path="trabajos" element={<Jobs />} />
             <Route path="trabajos/:id" element={<JobPage />} />
             <Route path="servidor" element={<ServerPage />} />
+            <Route path="colegios" element={<Schools />} />
+            <Route path="colegios/nuevo" element={<NewSchool />} />
+            <Route path="colegios/:code" element={<SchoolPage />} />
           </Route>
         </Routes>
       </BrowserRouter>

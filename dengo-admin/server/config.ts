@@ -28,6 +28,22 @@ export interface Config {
   pgAdminUrl: string
   db: { host: string; port: number }
   globals: Globals
+  nidu: NiduConfig
+}
+
+/** Nidu (the school platform of Dengo): its own folder, separate from the DENGO clients. */
+export interface NiduConfig {
+  /** ~/nidu: repo/, releases/<sha>/, current → the last release, schools/<código>/, backups/. */
+  root: string
+  /** Git URL of the Nidu repository (a deploy key on the server for a private repo). */
+  repoUrl: string
+  /** Schools get <código>.<domain> unless they bring their own domain. */
+  domain: string
+  /** SMTP relay for every school (Resend, Amazon SES, Brevo). Empty: mail goes to the log only. */
+  smtpUrl: string
+  mailFrom: string
+  /** expo sends push notifications through Expo's service; none keeps them off. */
+  pushDriver: 'expo' | 'none'
 }
 
 /** The panel's `.env` (in the working directory) as an object. It never goes into process.env,
@@ -73,6 +89,14 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     db: {
       host: env.DB_HOST || 'localhost',
       port: Number(env.DB_PORT || 5432),
+    },
+    nidu: {
+      root: resolve(env.NIDU_ROOT || (mode === 'simulate' ? './sandbox/nidu' : join(env.HOME || '/root', 'nidu'))),
+      repoUrl: env.NIDU_REPO || '',
+      domain: (env.NIDU_DOMAIN || 'dengogt.com').toLowerCase(),
+      smtpUrl: env.NIDU_SMTP_URL || '',
+      mailFrom: env.NIDU_MAIL_FROM || '',
+      pushDriver: env.NIDU_PUSH === 'none' ? 'none' : 'expo',
     },
     globals: {
       anthropicKey: env.ANTHROPIC_API_KEY || '',

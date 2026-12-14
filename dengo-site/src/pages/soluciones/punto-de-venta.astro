@@ -4,7 +4,7 @@ import Icon from '../../components/Icon.astro'
 import Cielo from '../../components/Cielo.astro'
 import { SITE, SOLUCIONES } from '../../content/site'
 import { whatsappUrl } from '../../lib/whatsapp'
-import { PRECIO, mensajePlan, ticketHtml, quetzales, type Plan } from '../../lib/precio'
+import { PRECIO, calcular, mensajePlan, ticketHtml, quetzales, type Plan } from '../../lib/precio'
 
 const pos = SOLUCIONES.find((s) => s.slug === 'punto-de-venta')!
 const wa = whatsappUrl('Hola DENGO, quiero cotizar el punto de venta.')
@@ -19,6 +19,7 @@ const CAPTURAS = [
 const TONOS = ['#e9a24b', '#3cd282', '#60aae6', '#d87f53', '#f2c230', '#b48cf0', '#ef7b8f']
 // the price builder: three dials and a till ticket that adds itself up (prices live in lib/precio.ts)
 const PLAN_INICIAL: Plan = { sucursales: 1, fel: 0, ia: 0, portal: 0, web: false, anual: false }
+const inicial = calcular(PLAN_INICIAL)
 const PERILLAS = [
   { grupo: 'Cada mes', clave: 'sucursales', icono: 'store', tono: '#3b8fd6', titulo: 'Sucursales', valor: '1', unidad: 'sucursal',
     ayuda: `La primera viene incluida. Cada sucursal extra suma ${quetzales(PRECIO.sucursal)} al mes.` },
@@ -139,7 +140,7 @@ const INTERRUPTORES = [
         ))}
       </div>
 
-      <figure class="ticket" aria-label="Tu plan">
+      <figure class="ticket" id="ticket" aria-label="Tu plan">
         <div class="ticket-papel">
           <p class="t-negocio">DENGO</p>
           <p class="t-tipo">TU PLAN</p>
@@ -152,6 +153,12 @@ const INTERRUPTORES = [
           <span>Precios en quetzales.</span>
         </figcaption>
       </figure>
+      <!-- phones: the ticket sits below every control, so the total rides along at the bottom -->
+      <a class="barra-total" href="#ticket" data-barra>
+        <span><small>Total al mes</small><b data-barra-mensual>{quetzales(inicial.mensual)}</b></span>
+        <span><small>Primer año</small><b data-barra-ano>{quetzales(inicial.primerAno)}</b></span>
+        <span class="barra-ver">Ver ticket<Icon name="down" /></span>
+      </a>
     </div>
   </section>
 
@@ -171,7 +178,7 @@ const INTERRUPTORES = [
   const root = document.querySelector<HTMLElement>('.cuaderno')
   if (root) cuaderno(root)
 
-  import { PRECIO, LIMITES, mensajePlan, ticketHtml, type Plan } from '../../lib/precio'
+  import { PRECIO, LIMITES, calcular, mensajePlan, ticketHtml, quetzales, type Plan } from '../../lib/precio'
   import { whatsappUrl } from '../../lib/whatsapp'
   const armador = document.querySelector<HTMLElement>('[data-precio]')
   if (armador) {
@@ -186,6 +193,17 @@ const INTERRUPTORES = [
     }
     const cuenta = armador.querySelector<HTMLElement>('[data-cuenta]')!
     const pedir = armador.querySelector<HTMLAnchorElement>('[data-pedir]')!
+    const barra = armador.querySelector<HTMLElement>('[data-barra]')!
+    const barraMensual = barra.querySelector<HTMLElement>('[data-barra-mensual]')!
+    const barraAno = barra.querySelector<HTMLElement>('[data-barra-ano]')!
+    // shown while the controls are on screen and the ticket is not
+    const vista = { perillas: false, ticket: false }
+    const ver = new IntersectionObserver((entradas) => {
+      for (const e of entradas) vista[e.target.classList.contains('perillas') ? 'perillas' : 'ticket'] = e.isIntersecting
+      barra.classList.toggle('visible', vista.perillas && !vista.ticket)
+    })
+    ver.observe(armador.querySelector('.perillas')!)
+    ver.observe(armador.querySelector('.ticket-papel')!)
 
     const pintar = () => {
       const antes = new Set([...cuenta.querySelectorAll<HTMLElement>('[data-k]')].map((el) => el.dataset.k))
@@ -195,6 +213,12 @@ const INTERRUPTORES = [
       const nuevo = cuenta.querySelector<HTMLElement>('[data-total]')!
       if (total && total !== nuevo.textContent) nuevo.classList.add('salta')
       pedir.href = whatsappUrl(mensajePlan(plan))
+      const c = calcular(plan)
+      if (barraMensual.textContent !== quetzales(c.mensual)) {
+        barraMensual.textContent = quetzales(c.mensual)
+        barraMensual.classList.remove('salta'); void barraMensual.offsetWidth; barraMensual.classList.add('salta')
+      }
+      barraAno.textContent = quetzales(c.primerAno)
       armador.querySelectorAll<HTMLElement>('[data-perilla]').forEach((f) => {
         const k = f.dataset.perilla as Contable
         const [valor, unidad] = mostrar[k](plan[k])
@@ -394,6 +418,29 @@ const INTERRUPTORES = [
   .ticket-papel :global(.t-anual) { display: flex; justify-content: space-between; font-size: 0.82rem; color: #5d6a71; margin-top: 0.2rem !important; }
   .ticket-papel :global(.t-nota) { margin-top: 0.8rem !important; font-size: 0.8rem; color: #b5523a; font-weight: 700; }
   .ticket-papel :global([data-total]) { display: inline-block; font-variant-numeric: tabular-nums; }
+  .barra-total { display: none; }
+  @media (max-width: 860px) {
+    .barra-total {
+      position: fixed; z-index: 40; left: 0.75rem; right: 0.75rem; bottom: calc(0.75rem + env(safe-area-inset-bottom));
+      display: grid; grid-template-columns: auto auto 1fr; align-items: center; gap: 1.1rem; padding: 0.7rem 0.9rem 0.7rem 1.1rem;
+      border-radius: 18px; text-decoration: none; color: #fff8ea; background: rgba(18, 48, 63, 0.94); backdrop-filter: blur(8px);
+      box-shadow: 0 18px 40px -14px rgba(8, 26, 36, 0.8); visibility: hidden; opacity: 0; translate: 0 120%;
+      transition: translate 0.4s var(--ease-out), opacity 0.3s, visibility 0s 0.4s;
+    }
+    .barra-total.visible { visibility: visible; opacity: 1; translate: 0 0; transition: translate 0.4s var(--ease-out), opacity 0.3s, visibility 0s; }
+    .barra-total > span { display: grid; line-height: 1.1; }
+    .barra-total small { font-size: 0.72rem; color: #b9c6c9; }
+    .barra-total b { font: 800 1.3rem/1.1 var(--f-titulo); font-variation-settings: 'wdth' 84; font-variant-numeric: tabular-nums; color: var(--luz); justify-self: start; }
+    .barra-total span:nth-child(2) b { font-size: 1rem; color: #fff8ea; }
+    .barra-ver {
+      justify-self: end; display: inline-flex !important; align-items: center; gap: 0.3rem; padding: 0.55rem 0.8rem; border-radius: 999px;
+      font: 700 0.85rem/1 var(--f-titulo); background: linear-gradient(135deg, #e9a24b, #d87f53); color: #1d1206;
+    }
+    .barra-ver svg { width: 1rem; height: 1rem; }
+    @media (prefers-reduced-motion: no-preference) {
+      .barra-total b.salta { animation: salta 0.35s cubic-bezier(.34, 1.56, .64, 1); }
+    }
+  }
   .ticket figcaption { display: grid; justify-items: center; gap: 0.6rem; font-size: 0.9rem; color: #3c5361; }
   @media (prefers-reduced-motion: no-preference) {
     .ticket-papel :global(.nueva) { animation: imprime-linea 0.5s steps(6, end) both; }

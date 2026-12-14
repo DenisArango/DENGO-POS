@@ -15,7 +15,7 @@
  */
 import { randomBytes } from 'node:crypto'
 import { existsSync } from 'node:fs'
-import { mkdir, readdir, readFile, readlink, rmdir, symlink, unlink, writeFile } from 'node:fs/promises'
+import { chmod, mkdir, readdir, readFile, readlink, rmdir, symlink, unlink, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { Config } from '../config.js'
 import { parseEnv, renderEnv } from './env-file.js'
@@ -243,7 +243,13 @@ export async function dropNiduDb(c: Config, code: string) {
   })
 }
 
-/** A folder for the school and its files. */
+/**
+ * A folder for the school and its files. The uploads (doctors' notes, homework photos of
+ * minors) are for the school's process only: other users of the machine, Caddy included,
+ * cannot read them (Caddy only needs the web build under app/).
+ */
 export async function makeSchoolDir(c: Config, code: string) {
-  await mkdir(join(schoolDir(c, code), 'files'), { recursive: true })
+  const files = join(schoolDir(c, code), 'files')
+  await mkdir(files, { recursive: true })
+  await chmod(files, 0o700)
 }

@@ -127,3 +127,11 @@ test('nidu: cada colegio arranca con límite de memoria y su .env', async () => 
   assert.ok(start.some((a) => a.startsWith('--node-args=--env-file=') && a.includes('--max-old-space-size=256')))
   assert.equal(start[start.indexOf('--name') + 1], 'nidu-lospinos')
 })
+
+test('nidu: los archivos subidos del colegio solo los lee su proceso', { skip: process.platform === 'win32' }, async () => {
+  const { makeSchoolDir, schoolDir } = await import('./lib/nidu.js')
+  const { statSync } = await import('node:fs')
+  const c = cfg()
+  await makeSchoolDir(c, 'lospinos')
+  assert.equal(statSync(join(schoolDir(c, 'lospinos'), 'files')).mode & 0o777, 0o700)
+})

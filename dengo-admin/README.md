@@ -96,6 +96,26 @@ Preparación (una vez; la pantalla **Servidor** revisa cada punto):
 
 **Por colegio:** reiniciar, respaldar (base y archivos), aplicar el dominio, archivar o reactivar (nada se borra), limpiar las lecturas de más de 2 años de la bitácora y restablecer la app autenticadora de alguien del personal que perdió el teléfono, o darle una contraseña temporal nueva si también la olvidó (también a dirección; se muestra una sola vez).
 
+### Respaldos de los colegios
+
+Cada día a las 2:00 (hora de Guatemala; `NIDU_BACKUP_HOUR`, u `off` para apagarlo) el panel respalda cada colegio activo: base y archivos en `~/nidu/backups`, legibles solo por `deploy`. En el servidor quedan 7 días de diarios y 30 días de los manuales y de despliegue; los respaldos tomados al archivar no se borran. Si un colegio falla, los demás siguen y el trabajo termina fallido con su nombre. La pantalla Colegios muestra el último respaldo y tiene **Respaldar ahora**.
+
+Para que salgan del servidor (lo pide `docs/SECURITY.md` de Nidu), cada archivo se cifra con [age](https://age-encryption.org) y se copia con rclone a `<remoto>/diario/<código>/`; el primero de cada mes, también a `<remoto>/mensual/<código>/`. Afuera quedan 31 días de diarios y 366 de mensuales. Sin la llave y el destino, nada sale y el panel lo advierte. Una sola vez:
+
+1. **En tu computadora, no en el servidor:** `winget install FiloSottile.age`, luego `age-keygen -o nidu-respaldos.key`. Guarda ese archivo en tu gestor de contraseñas y en un segundo lugar: sin él no se puede abrir ningún respaldo. Copia la línea `# public key: age1…`.
+2. **Cloudflare R2:** crea el bucket `nidu-respaldos` y un token de API con permiso de lectura y escritura solo para ese bucket.
+3. **En el servidor:**
+
+   ```bash
+   sudo apt install -y age rclone
+   rclone config create r2 s3 provider=Cloudflare access_key_id=<id> secret_access_key=<secreto> endpoint=https://<cuenta>.r2.cloudflarestorage.com no_check_bucket=true
+   rclone lsd r2:nidu-respaldos   # debe responder sin error
+   ```
+
+4. En el `.env` del panel, `NIDU_BACKUP_AGE_RECIPIENT=age1…` y `NIDU_BACKUP_REMOTE=r2:nidu-respaldos`. Luego `pm2 restart dengo-admin` y **Respaldar ahora** para probarlo.
+
+**Restaurar** (y la prueba mensual): baja el archivo con `rclone copy r2:nidu-respaldos/diario/<código>/<archivo>.age .` y ábrelo en una máquina con la llave: `age -d -i nidu-respaldos.key <archivo>.sql.gz.age | gunzip | psql <base de prueba>`. Los archivos subidos vienen en `…-archivos.tar.gz.age`.
+
 ## Lo que hay que saber
 
 - **Variedades Dayana** aparece sola: el panel lee `clients/*/.env`. Su Caddy sigue en el Caddyfile principal (se ve como «Caddy a mano»). Guarda su ficha desde el panel para completarla.

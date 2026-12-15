@@ -118,7 +118,7 @@ export default function JobView({ id, compact = false }: { id: string; compact?:
 
       <div className="flex min-w-0 flex-col gap-5 xl:col-span-7">
         <AnimatePresence>
-          {done && r && (r.adminPassword || r.directorPassword || r.demoPassword || r.staffPassword || r.credentials || r.posUrl || r.url || r.summary || r.release) && (
+          {done && r && (r.adminPassword || r.directorPassword || r.demoPassword || r.staffPassword || r.credentials || r.posUrl || r.url || r.summary || r.release || r.backup) && (
             <motion.div initial={{ opacity: 0, y: 12, scale: 0.98 }} animate={{ opacity: 1, y: 0, scale: 1 }} transition={{ type: 'spring', stiffness: 260, damping: 22 }}>
               <Tile hover={false} className="p-6 ring-2 ring-emerald-400/40">
                 <div className="mb-4 flex items-center gap-3">
@@ -163,6 +163,13 @@ export default function JobView({ id, compact = false }: { id: string; compact?:
                     <ul className="space-y-1 font-mono text-[12px] text-ink-900">{(r.demoAccounts as string[]).map((a) => <li key={a}>{a}</li>)}</ul>
                     <p className="mt-2 text-[12px] text-ink-500">El personal configura su app autenticadora en el primer ingreso. Guion de la demo: docs/demo.md en el repositorio de Nidu.</p>
                   </div>
+                )}
+                {r.backup && (
+                  <p className="well mb-3 p-4 text-[14px] text-ink-700">
+                    <b className="tabular">{r.backup.ok} de {r.backup.total}</b> {r.backup.total === 1 ? 'colegio respaldado' : 'colegios respaldados'}
+                    {r.backup.offsite ? ', cifrados y copiados fuera del servidor.' : ', solo en este servidor.'}
+                    {r.backup.failed?.length > 0 && <span className="mt-1 block text-rose-700">Sin respaldo: <span className="font-mono">{r.backup.failed.join(', ')}</span></span>}
+                  </p>
                 )}
                 {r.release && (
                   <p className="well mb-3 p-4 text-[14px] text-ink-700">

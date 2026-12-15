@@ -270,6 +270,7 @@ export async function backupSchool(c: Config, ctx: StepCtx, r: SchoolRecord, rea
   if (!url) throw new Error(`${r.file.code} no tiene DATABASE_URL`)
   const script = [
     'set -o pipefail',
+    'umask 077',
     'pg_dump "$PGURL" --no-owner --no-privileges | gzip > "$OUT.sql.gz"',
     'tar -czf "$OUT-archivos.tar.gz" -C "$DIR" files',
   ].join('\n')

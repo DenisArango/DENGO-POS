@@ -11,6 +11,7 @@ import {
   niduArchiveSteps, niduBackupSteps, niduCaddySteps, niduDeploySteps, niduProvisionSchema, niduProvisionSteps, niduPurgeSteps,
   niduResetAccessSteps, niduResetTotpSteps, niduRestartSteps, niduUnarchiveSteps, planSchool, capacityFor, niduDemoSteps, isDemoSchool,
 } from '../jobs/nidu.js'
+import { backupOverview, startNiduBackup } from '../jobs/nidu-backups.js'
 
 const issues = (e: { issues: { path: (string | number)[]; message: string }[] }) =>
   e.issues.map((i) => ({ path: i.path.join('.'), message: i.message }))
@@ -44,6 +45,7 @@ export async function niduRoutes(app: FastifyInstance, { config }: { config: Con
       hasSmtp: !!config.nidu.smtpUrl && !!config.nidu.mailFrom,
       schools: await Promise.all(records.map((r) => summary(r, procs))),
       capacity: await capacityFor(config).catch(() => null),
+      backups: backupOverview(config, jobs),
     }
   })
 
@@ -74,6 +76,17 @@ export async function niduRoutes(app: FastifyInstance, { config }: { config: Con
     if (!body.success) return reply.status(400).send({ error: 'Revisa los datos', issues: issues(body.error) })
     // 'alta' is shared with DENGO: one alta at a time, since ports are reserved when the ficha is written.
     return start(reply, 'nidu-provision', `Alta del colegio ${body.data.name}`, 'alta', niduProvisionSteps(config, body.data))
+  })
+
+  /** Every active school now, the same job as the daily one (to try the setup or before a risky change). */
+  app.post('/api/nidu/backup', async (_req, reply) => {
+    try {
+      const jobId = await startNiduBackup(config, jobs)
+      if (!jobId) return reply.status(409).send({ error: 'No hay colegios activos para respaldar' })
+      return reply.status(202).send({ jobId })
+    } catch (e: any) {
+      return reply.status(e.statusCode ?? 500).send({ error: e.message, jobId: e.jobId })
+    }
   })
 
   app.post<{ Body: { ref?: string } }>('/api/nidu/deploy', async (req, reply) => {

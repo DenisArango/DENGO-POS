@@ -469,6 +469,20 @@ export function niduResetTotpSteps(r: SchoolRecord, email: string): Step[] {
 }
 
 /** Nidu's T11: audit log reads older than 2 years go, as the owner (the app role cannot delete). */
+/** A demo school (code demo…) gets the demo accounts and a live term; the password is shown once. */
+export const isDemoSchool = (code: string) => code.startsWith('demo')
+export function niduDemoSteps(r: SchoolRecord): Step[] {
+  return [{ id: 'demo', title: 'Cargar los datos de demostración', run: async (ctx) => {
+    if (!isDemoSchool(r.file.code)) throw new Error('Solo en un colegio de demostración (código que empiece con «demo»)')
+    const out = await niduCli(ctx, { dir: r.dir, app: join(r.dir, 'app') }, ['seed-demo'])
+    ctx.secret(String(out.password ?? ''))
+    ctx.result.demoPassword = out.password
+    ctx.result.demoAccounts = out.accounts
+    ctx.result.url = `https://${r.file.host}`
+    ctx.log('  Listo: notas, listas, permisos, anuncios y un módulo en la unidad actual (docs/demo.md de Nidu).')
+  } }]
+}
+
 export function niduPurgeSteps(r: SchoolRecord): Step[] {
   return [{ id: 'purge', title: 'Borrar lecturas de más de 2 años de la bitácora', run: async (ctx) => {
     if (!r.env.OWNER_DATABASE_URL) throw new Error('Falta OWNER_DATABASE_URL en su .env')

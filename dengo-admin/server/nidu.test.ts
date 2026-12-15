@@ -135,3 +135,12 @@ test('nidu: los archivos subidos del colegio solo los lee su proceso', { skip: p
   await makeSchoolDir(c, 'lospinos')
   assert.equal(statSync(join(schoolDir(c, 'lospinos'), 'files')).mode & 0o777, 0o700)
 })
+
+test('nidu: los datos de demostración solo van a un colegio con código demo…', async () => {
+  const { niduDemoSteps, isDemoSchool } = await import('./jobs/nidu.js')
+  assert.ok(isDemoSchool('demo') && isDemoSchool('demo-lospinos'))
+  assert.ok(!isDemoSchool('lospinos'))
+  const real = { file: { code: 'lospinos', host: 'lospinos.dengogt.com' }, dir: '/n/schools/lospinos', env: {} } as never
+  await assert.rejects(niduDemoSteps(real)[0]!.run({ sh: async () => ({ code: 0, out: '' }), secret: () => {}, result: {}, log: () => {} } as never), /demostración/)
+})
+

@@ -25,6 +25,13 @@ export interface NiduOverview {
   schools: School[]
   /** Room for one more school (Postgres connections and memory); null without PG_ADMIN_URL. */
   capacity: { ok: boolean; reason: string | null; connections: { used: number; max: number }; freeMb: number } | null
+  /** Daily backups: the hour (Guatemala, null = off), what keeps them from leaving the server, and the last run. */
+  backups: {
+    hour: number | null
+    offsiteMissing: string[]
+    remote: string | null
+    last: { jobId: string; status: 'running' | 'ok' | 'failed' | 'rolled_back'; startedAt: string; endedAt: string | null } | null
+  }
 }
 
 export interface SchoolDetail extends School {

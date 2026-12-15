@@ -1,10 +1,10 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
-import { ArrowUpRight, GraduationCap, PlusCircle, Rocket, AlertTriangle, Mail, GitBranch } from 'lucide-react'
+import { ArrowUpRight, GraduationCap, PlusCircle, Rocket, AlertTriangle, Mail, GitBranch, DatabaseBackup, ShieldAlert } from 'lucide-react'
 import { usePoll } from '../lib/usePoll'
 import { startJob } from '../lib/api'
-import { since } from '../lib/format'
+import { since, dateTime } from '../lib/format'
 import { SCHOOL_STATUS, type NiduOverview, type School } from '../lib/nidu'
 import { Tile, IconBadge, Skeleton, ConfirmButton } from '../components/ui'
 
@@ -13,11 +13,47 @@ function StatusPill({ status }: { status: School['status'] }) {
   return <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[12px] font-semibold ring-1 ${s.pill}`}><span className={`h-1.5 w-1.5 rounded-full ${s.dot}`} />{s.label}</span>
 }
 
+const LAST_BACKUP: Record<string, { label: string; className: string }> = {
+  ok: { label: 'correcto', className: 'text-emerald-700' },
+  running: { label: 'en curso', className: 'text-sky-700' },
+  failed: { label: 'con fallas', className: 'text-rose-700' },
+  rolled_back: { label: 'con fallas', className: 'text-rose-700' },
+}
+
+/** The daily backup: when, where to, and how the last one went (Nidu's SECURITY.md, "Respaldos"). */
+function BackupsTile({ backups, busy, onBackup }: { backups: NiduOverview['backups']; busy: boolean; onBackup: () => void }) {
+  const last = backups.last
+  const st = last ? LAST_BACKUP[last.status] : null
+  return (
+    <Tile hover={false} className="mt-5 flex flex-wrap items-center gap-4 p-5">
+      <IconBadge icon={DatabaseBackup} tone={backups.offsiteMissing.length ? 'amber' : 'emerald'} />
+      <div className="min-w-[14rem] flex-1">
+        <h2 className="font-display text-[16px] font-bold">Respaldos</h2>
+        <p className="text-[13px] text-ink-600">
+          {backups.hour === null ? 'El respaldo diario está apagado (NIDU_BACKUP_HOUR=off).' : <>Cada día a las {backups.hour}:00, hora de Guatemala.</>}{' '}
+          {backups.offsiteMissing.length ? 'Se guardan solo en este servidor.' : <>Se cifran y se copian a <span className="font-mono text-[12px]">{backups.remote}</span>.</>}
+        </p>
+        <p className="mt-0.5 text-[13px] text-ink-600">
+          {last ? <>Último: {dateTime(last.startedAt)}{st && <>, <b className={st.className}>{st.label}</b></>} · <Link to={`/trabajos/${last.jobId}`} className="font-semibold text-ink-800 underline decoration-ink-900/20 underline-offset-2 hover:text-coral-600">ver el trabajo</Link></> : 'Todavía no se ha respaldado a todos los colegios.'}
+        </p>
+      </div>
+      <button className="btn-soft" disabled={busy} onClick={onBackup}><DatabaseBackup className="h-4 w-4" />Respaldar ahora</button>
+    </Tile>
+  )
+}
+
 /** Nidu's schools: separate from the DENGO clients, with their own deploy. */
 export default function Schools() {
   const { data, loading } = usePoll<NiduOverview>('/api/nidu', 15000)
   const nav = useNavigate()
   const [busy, setBusy] = useState(false)
+  const [backingUp, setBackingUp] = useState(false)
+
+  const backupNow = async () => {
+    setBackingUp(true)
+    try { const { jobId } = await startJob('/api/nidu/backup'); toast.success('Respaldo en marcha'); nav(`/trabajos/${jobId}`) }
+    catch (e) { toast.error((e as Error).message) } finally { setBackingUp(false) }
+  }
 
   const deploy = async () => {
     setBusy(true)
@@ -43,11 +79,12 @@ export default function Schools() {
         </div>
       </header>
 
-      {data && (!data.hasRepo || !data.hasSmtp || !data.release) && (
+      {data && (!data.hasRepo || !data.hasSmtp || !data.release || data.backups.offsiteMissing.length > 0) && (
         <Tile hover={false} className="mb-5 flex flex-col gap-2 p-5 ring-1 ring-amber-300/50">
-          {!data.hasRepo && <p className="flex items-start gap-2 text-[14px] text-amber-800"><GitBranch className="mt-0.5 h-4 w-4 shrink-0" />Falta <b className="font-mono">NIDU_REPO</b> en el .env del panel: sin él no se puede desplegar.</p>}
+          {!data.hasRepo && <p className="flex items-start gap-2 text-[14px] text-amber-800"><GitBranch className="mt-0.5 h-4 w-4 shrink-0" /><span>Falta <b className="font-mono">NIDU_REPO</b> en el .env del panel: sin él no se puede desplegar.</span></p>}
           {!data.release && <p className="flex items-start gap-2 text-[14px] text-amber-800"><AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />Nidu todavía no está desplegado en este servidor. Despliégalo antes de dar de alta un colegio.</p>}
-          {!data.hasSmtp && <p className="flex items-start gap-2 text-[14px] text-amber-800"><Mail className="mt-0.5 h-4 w-4 shrink-0" />Sin <b className="font-mono">NIDU_SMTP_URL</b> y <b className="font-mono">NIDU_MAIL_FROM</b>: los colegios no envían correos (códigos de ingreso, avisos).</p>}
+          {!data.hasSmtp && <p className="flex items-start gap-2 text-[14px] text-amber-800"><Mail className="mt-0.5 h-4 w-4 shrink-0" /><span>Sin <b className="font-mono">NIDU_SMTP_URL</b> y <b className="font-mono">NIDU_MAIL_FROM</b>: los colegios no envían correos (códigos de ingreso, avisos).</span></p>}
+          {data.backups.offsiteMissing.length > 0 && <p className="flex items-start gap-2 text-[14px] text-amber-800"><ShieldAlert className="mt-0.5 h-4 w-4 shrink-0" /><span>Los respaldos quedan solo en este servidor: si el disco falla, se pierden. Falta {data.backups.offsiteMissing.map((m, i) => <span key={m}>{i ? ' y ' : ''}<b className="font-mono">{m}</b></span>)} en el .env del panel.</span></p>}
         </Tile>
       )}
 
@@ -76,6 +113,7 @@ export default function Schools() {
           )}
         </div>
       )}
+      {data && data.schools.some((s) => !s.archived) && <BackupsTile backups={data.backups} busy={backingUp} onBackup={() => void backupNow()} />}
       {data && (
         <p className="mt-5 flex flex-wrap gap-x-5 gap-y-1 text-[12px] text-ink-500">
           {data.release && <span>Versión para colegios nuevos: <span className="font-mono">{data.release.slice(0, 7)}</span></span>}

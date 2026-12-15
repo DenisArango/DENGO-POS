@@ -14,7 +14,7 @@ export interface ShOpts {
 export interface ShResult { code: number; out: string }
 
 /** Programs that touch the real server: in simulate mode they're only logged. */
-const SIMULATED = new Set(['pm2', 'sudo', 'systemctl', 'caddy', 'git', 'npm', 'pg_dump', 'psql', 'gzip', 'bash'])
+const SIMULATED = new Set(['pm2', 'sudo', 'systemctl', 'caddy', 'git', 'npm', 'pg_dump', 'psql', 'gzip', 'bash', 'age', 'rclone'])
 
 // What a child (pm2, npx, pg_dump…) inherits from the panel: only what a program needs to run.
 // Never the panel's PORT/HOST, its secrets or pm2's own variables — pm2 copies the caller's

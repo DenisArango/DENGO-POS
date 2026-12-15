@@ -44,6 +44,17 @@ export interface NiduConfig {
   mailFrom: string
   /** expo sends push notifications through Expo's service; none keeps them off. */
   pushDriver: 'expo' | 'none'
+  /** Daily backups (Nidu's SECURITY.md): see jobs/nidu-backups.ts. */
+  backup: NiduBackupConfig
+}
+
+export interface NiduBackupConfig {
+  /** Hour in Guatemala (0-23) the daily backup starts; null turns it off (NIDU_BACKUP_HOUR=off). */
+  hour: number | null
+  /** age public key (age1…): files are encrypted with it before leaving the server. Its private key never lives here. */
+  ageRecipient: string
+  /** rclone destination (remote:bucket/path), e.g. r2:nidu-respaldos. Configured with `rclone config`. */
+  remote: string
 }
 
 /** The panel's `.env` (in the working directory) as an object. It never goes into process.env,
@@ -97,6 +108,11 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
       smtpUrl: env.NIDU_SMTP_URL || '',
       mailFrom: env.NIDU_MAIL_FROM || '',
       pushDriver: env.NIDU_PUSH === 'none' ? 'none' : 'expo',
+      backup: {
+        hour: env.NIDU_BACKUP_HOUR === 'off' ? null : backupHour(env.NIDU_BACKUP_HOUR),
+        ageRecipient: (env.NIDU_BACKUP_AGE_RECIPIENT || '').trim(),
+        remote: (env.NIDU_BACKUP_REMOTE || '').trim().replace(/\/+$/, ''),
+      },
     },
     globals: {
       anthropicKey: env.ANTHROPIC_API_KEY || '',
@@ -106,4 +122,10 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
       digifactPassword: env.DIGIFACT_PASSWORD || '',
     },
   }
+}
+
+/** NIDU_BACKUP_HOUR: 0-23 in Guatemala; empty or invalid keeps 2 a. m. */
+function backupHour(raw: string | undefined): number {
+  const n = Number(raw)
+  return raw?.trim() && Number.isInteger(n) && n >= 0 && n <= 23 ? n : 2
 }

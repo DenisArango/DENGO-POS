@@ -144,3 +144,31 @@ test('nidu: los datos de demostración solo van a un colegio con código demo…
   await assert.rejects(niduDemoSteps(real)[0]!.run({ sh: async () => ({ code: 0, out: '' }), secret: () => {}, result: {}, log: () => {} } as never), /demostración/)
 })
 
+
+test('nidu: restablecer el acceso llama a cli reset-access y la contraseña temporal no va al registro', async () => {
+  const { niduResetAccessSteps } = await import('./jobs/nidu.js')
+  const school = { file: { code: 'lospinos', host: 'lospinos.dengogt.com' }, dir: '/n/schools/lospinos', env: {} } as never
+  const calls: string[][] = []
+  const secrets: string[] = []
+  const result: Record<string, unknown> = {}
+  const json = JSON.stringify({ ok: true, userId: 'u1', email: 'ana@lospinos.edu.gt', temporaryPassword: 'Tmp-9f2k7Qx4wZ1a' })
+  await niduResetAccessSteps(school, 'ana@lospinos.edu.gt')[0]!.run({
+    sh: async (_cmd: string, args: string[]) => { calls.push(args); return { code: 0, out: `Acceso restablecido\n${json}\n` } },
+    secret: (v: string) => secrets.push(v), result, log: () => {},
+  } as never)
+  const args = calls[0]!
+  assert.deepEqual(args.slice(-3), ['reset-access', 'ana@lospinos.edu.gt', '--json'])
+  assert.deepEqual(secrets, ['Tmp-9f2k7Qx4wZ1a'])
+  assert.equal(result.staffPassword, 'Tmp-9f2k7Qx4wZ1a')
+  assert.equal(result.staffEmail, 'ana@lospinos.edu.gt')
+  assert.equal(result.url, 'https://lospinos.dengogt.com')
+})
+
+test('nidu: si el correo no es del personal, el error de Nidu llega al panel', async () => {
+  const { niduResetAccessSteps } = await import('./jobs/nidu.js')
+  const school = { file: { code: 'lospinos', host: 'lospinos.dengogt.com' }, dir: '/n/schools/lospinos', env: {} } as never
+  const out = JSON.stringify({ ok: false, error: 'papa@gmail.com no es personal del colegio' })
+  await assert.rejects(niduResetAccessSteps(school, 'papa@gmail.com')[0]!.run({
+    sh: async () => ({ code: 1, out }), secret: () => {}, result: {}, log: () => {},
+  } as never), /no es personal/)
+})

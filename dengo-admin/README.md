@@ -94,7 +94,7 @@ Preparación (una vez; la pantalla **Servidor** revisa cada punto):
 
 **Desplegar Nidu:** trae `origin/main`, lo extrae en `releases/<commit>`, instala y compila una sola vez, y luego mueve **cada colegio por separado**: respaldo, migración como dueño, permisos, enlace `app` a la versión nueva, `pm2 reload` y salud. Si un colegio falla, se queda en su versión anterior (su base y su código siguen coincidiendo) y los demás siguen. Al final, `current` pasa a la versión nueva.
 
-**Por colegio:** reiniciar, respaldar (base y archivos), aplicar el dominio, archivar o reactivar (nada se borra), limpiar las lecturas de más de 2 años de la bitácora y restablecer la app autenticadora de alguien que perdió el teléfono (también de dirección).
+**Por colegio:** reiniciar, respaldar (base y archivos), aplicar el dominio, archivar o reactivar (nada se borra), limpiar las lecturas de más de 2 años de la bitácora y restablecer la app autenticadora de alguien del personal que perdió el teléfono, o darle una contraseña temporal nueva si también la olvidó (también a dirección; se muestra una sola vez).
 
 ## Lo que hay que saber
 

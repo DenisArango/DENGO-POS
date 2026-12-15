@@ -156,11 +156,11 @@ export function CopyButton({ text, label = 'Copiar' }: { text: string; label?: s
 }
 
 /** Two-step button for actions that need a second thought (no modal). */
-export function ConfirmButton({ children, confirm, onConfirm, className = 'btn-soft', busy }: { children: ReactNode; confirm: string; onConfirm: () => void; className?: string; busy?: boolean }) {
+export function ConfirmButton({ children, confirm, onConfirm, className = 'btn-soft', busy, disabled }: { children: ReactNode; confirm: string; onConfirm: () => void; className?: string; busy?: boolean; disabled?: boolean }) {
   const [armed, setArmed] = useState(false)
   useEffect(() => { if (!armed) return; const t = setTimeout(() => setArmed(false), 4000); return () => clearTimeout(t) }, [armed])
   return (
-    <button type="button" disabled={busy} className={armed ? 'btn-danger' : className} onClick={() => (armed ? (setArmed(false), onConfirm()) : setArmed(true))}>
+    <button type="button" disabled={busy || disabled} className={armed ? 'btn-danger' : className} onClick={() => (armed ? (setArmed(false), onConfirm()) : setArmed(true))}>
       {busy ? <Spinner /> : null}
       {armed ? confirm : children}
     </button>

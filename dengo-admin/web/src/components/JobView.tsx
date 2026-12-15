@@ -118,14 +118,14 @@ export default function JobView({ id, compact = false }: { id: string; compact?:
 
       <div className="flex min-w-0 flex-col gap-5 xl:col-span-7">
         <AnimatePresence>
-          {done && r && (r.adminPassword || r.directorPassword || r.demoPassword || r.credentials || r.posUrl || r.url || r.summary || r.release) && (
+          {done && r && (r.adminPassword || r.directorPassword || r.demoPassword || r.staffPassword || r.credentials || r.posUrl || r.url || r.summary || r.release) && (
             <motion.div initial={{ opacity: 0, y: 12, scale: 0.98 }} animate={{ opacity: 1, y: 0, scale: 1 }} transition={{ type: 'spring', stiffness: 260, damping: 22 }}>
               <Tile hover={false} className="p-6 ring-2 ring-emerald-400/40">
                 <div className="mb-4 flex items-center gap-3">
                   <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-emerald-400 to-emerald-600 text-white shadow-md"><PartyPopper className="h-5 w-5" /></span>
                   <div>
                     <h3 className="font-display text-[18px] font-bold">{job.kind === 'provision' ? 'Cliente listo' : job.kind === 'nidu-provision' ? 'Colegio listo' : 'Resultado'}</h3>
-                    {(r.adminPassword || r.directorPassword || r.demoPassword || r.credentials) && <p className="text-[13px] text-amber-700">Las contraseñas se muestran solo ahora: no se guardan en ningún lado.</p>}
+                    {(r.adminPassword || r.directorPassword || r.demoPassword || r.staffPassword || r.credentials) && <p className="text-[13px] text-amber-700">Las contraseñas se muestran solo ahora: no se guardan en ningún lado.</p>}
                   </div>
                 </div>
                 {r.adminPassword && (
@@ -143,6 +143,15 @@ export default function JobView({ id, compact = false }: { id: string; compact?:
                     <span className="font-mono text-[15px] font-semibold text-ink-950">{r.directorPassword}</span>
                     <CopyButton text={`${r.url ?? ''}\n${r.directorEmail} / ${r.directorPassword}`} />
                     <p className="w-full text-[12px] text-ink-500">Contraseña temporal: en su primer ingreso la cambia y configura su app autenticadora.</p>
+                  </div>
+                )}
+                {r.staffPassword && (
+                  <div className="well mb-3 flex flex-wrap items-center gap-x-6 gap-y-2 p-4">
+                    <KeyRound className="h-5 w-5 text-coral-500" />
+                    <span className="text-[13px] text-ink-600">Personal <b className="font-mono text-ink-900">{r.staffEmail}</b></span>
+                    <span className="font-mono text-[15px] font-semibold text-ink-950">{r.staffPassword}</span>
+                    <CopyButton text={`${r.url ?? ''}\n${r.staffEmail} / ${r.staffPassword}`} />
+                    <p className="w-full text-[12px] text-ink-500">Contraseña temporal: en su próximo ingreso la cambia y configura su app autenticadora.</p>
                   </div>
                 )}
                 {r.demoPassword && Array.isArray(r.demoAccounts) && (

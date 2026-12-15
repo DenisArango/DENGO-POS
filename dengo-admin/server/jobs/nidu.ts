@@ -468,7 +468,22 @@ export function niduResetTotpSteps(r: SchoolRecord, email: string): Step[] {
   } }]
 }
 
-/** Nidu's T11: audit log reads older than 2 years go, as the owner (the app role cannot delete). */
+/**
+ * Staff who lost both the password and the phone (or never saw the temporary password): Nidu's
+ * `cli reset-access` sets a new one-time temporary password, clears TOTP and closes every session.
+ * Families do not go through here: the office gives them a new activation code.
+ */
+export function niduResetAccessSteps(r: SchoolRecord, email: string): Step[] {
+  return [{ id: 'access', title: `Restablecer el acceso de ${email}`, run: async (ctx) => {
+    const out = await niduCli(ctx, { dir: r.dir, app: join(r.dir, 'app') }, ['reset-access', email])
+    ctx.secret(String(out.temporaryPassword ?? ''))
+    ctx.result.staffEmail = out.email ?? email
+    ctx.result.staffPassword = out.temporaryPassword
+    ctx.result.url = `https://${r.file.host}`
+    ctx.log('  Sus sesiones se cerraron; en su próximo ingreso cambia la contraseña y configura su app autenticadora.')
+  } }]
+}
+
 /** A demo school (code demo…) gets the demo accounts and a live term; the password is shown once. */
 export const isDemoSchool = (code: string) => code.startsWith('demo')
 export function niduDemoSteps(r: SchoolRecord): Step[] {
@@ -483,6 +498,7 @@ export function niduDemoSteps(r: SchoolRecord): Step[] {
   } }]
 }
 
+/** Nidu's T11: audit log reads older than 2 years go, as the owner (the app role cannot delete). */
 export function niduPurgeSteps(r: SchoolRecord): Step[] {
   return [{ id: 'purge', title: 'Borrar lecturas de más de 2 años de la bitácora', run: async (ctx) => {
     if (!r.env.OWNER_DATABASE_URL) throw new Error('Falta OWNER_DATABASE_URL en su .env')

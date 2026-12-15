@@ -9,7 +9,7 @@ import { currentRelease, listSchools, pm2Name, readSchool, type SchoolRecord } f
 import type { Step } from '../jobs/engine.js'
 import {
   niduArchiveSteps, niduBackupSteps, niduCaddySteps, niduDeploySteps, niduProvisionSchema, niduProvisionSteps, niduPurgeSteps,
-  niduResetTotpSteps, niduRestartSteps, niduUnarchiveSteps, planSchool, capacityFor, niduDemoSteps, isDemoSchool,
+  niduResetAccessSteps, niduResetTotpSteps, niduRestartSteps, niduUnarchiveSteps, planSchool, capacityFor, niduDemoSteps, isDemoSchool,
 } from '../jobs/nidu.js'
 
 const issues = (e: { issues: { path: (string | number)[]; message: string }[] }) =>
@@ -101,11 +101,18 @@ export async function niduRoutes(app: FastifyInstance, { config }: { config: Con
     return start(reply, `nidu-${req.params.op}`, `${op.title}: ${r.file.name}`, `nidu:${r.file.code}`, op.steps(r))
   })
 
-  app.post<{ Params: { code: string } }>('/api/nidu/schools/:code/reset-totp', async (req, reply) => {
-    const r = await readSchool(config, req.params.code)
-    if (!r) return reply.status(404).send({ error: 'No existe ese colegio' })
-    const body = z.object({ email: z.string().trim().toLowerCase().email() }).safeParse(req.body)
-    if (!body.success) return reply.status(400).send({ error: 'Correo inválido' })
-    return start(reply, 'nidu-reset-totp', `Autenticador de ${body.data.email}: ${r.file.name}`, `nidu:${r.file.code}`, niduResetTotpSteps(r, body.data.email))
-  })
+  const emailBody = z.object({ email: z.string().trim().toLowerCase().email() })
+  const accountOps: Record<string, { title: (email: string) => string; steps: (r: SchoolRecord, email: string) => Step[] }> = {
+    'reset-totp': { title: (e) => `Autenticador de ${e}`, steps: niduResetTotpSteps },
+    'reset-access': { title: (e) => `Acceso de ${e}`, steps: niduResetAccessSteps },
+  }
+  for (const [op, { title, steps }] of Object.entries(accountOps)) {
+    app.post<{ Params: { code: string } }>(`/api/nidu/schools/:code/${op}`, async (req, reply) => {
+      const r = await readSchool(config, req.params.code)
+      if (!r) return reply.status(404).send({ error: 'No existe ese colegio' })
+      const body = emailBody.safeParse(req.body)
+      if (!body.success) return reply.status(400).send({ error: 'Correo inválido' })
+      return start(reply, `nidu-${op}`, `${title(body.data.email)}: ${r.file.name}`, `nidu:${r.file.code}`, steps(r, body.data.email))
+    })
+  }
 }

@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { toast } from 'sonner'
-import { ArrowLeft, ExternalLink, RotateCw, DatabaseBackup, Globe, Archive, ArchiveRestore, ShieldCheck, KeyRound, CheckCircle2, XCircle, Sparkles } from 'lucide-react'
+import { ArrowLeft, ExternalLink, RotateCw, DatabaseBackup, Globe, Archive, ArchiveRestore, ShieldCheck, KeyRound, CheckCircle2, XCircle, Sparkles, Smartphone, LockKeyhole } from 'lucide-react'
 import { startJob } from '../lib/api'
 import { usePoll } from '../lib/usePoll'
 import { bytes, duration, dateTime } from '../lib/format'
@@ -76,11 +76,12 @@ export default function SchoolPage() {
               : <ConfirmButton className="btn-soft justify-start text-rose-700" busy={busy === 'archive'} confirm="¿Archivar el colegio? Se respalda, se detiene y se quita el dominio. No se borra nada." onConfirm={() => void run('archive')}><Archive className="h-4 w-4" />Archivar</ConfirmButton>}
           </Tile>
           <Tile hover={false} className="p-5">
-            <h2 className="mb-1 flex items-center gap-2 font-display text-[16px] font-bold"><IconBadge icon={KeyRound} tone="amber" size="sm" />Perdió su teléfono</h2>
-            <p className="mb-3 text-[13px] text-ink-600">Restablece la app autenticadora de alguien del personal (también de dirección). Sus sesiones se cierran y la configura de nuevo al entrar.</p>
-            <div className="flex gap-2">
-              <input className="input" type="email" placeholder="correo@colegio.edu.gt" value={email} onChange={(e) => setEmail(e.target.value)} />
-              <button className="btn-ink" disabled={!email.includes('@') || !!busy} onClick={() => void run('reset-totp', { email })}>Restablecer</button>
+            <h2 className="mb-1 flex items-center gap-2 font-display text-[16px] font-bold"><IconBadge icon={KeyRound} tone="amber" size="sm" />No puede entrar</h2>
+            <p className="mb-3 text-[13px] text-ink-600">Para alguien del personal, también de dirección. Si perdió el teléfono, restablece su autenticador. Si olvidó la contraseña, dale una temporal; con ella también configura de nuevo la app. Sus sesiones se cierran.</p>
+            <input className="input mb-3" type="email" placeholder="correo@colegio.edu.gt" aria-label="Correo de la cuenta" value={email} onChange={(e) => setEmail(e.target.value)} />
+            <div className="flex flex-col gap-2">
+              <button className="btn-soft justify-start" disabled={!email.includes('@') || !!busy} onClick={() => void run('reset-totp', { email })}>{busy === 'reset-totp' ? <Spinner /> : <Smartphone className="h-4 w-4" />}Restablecer el autenticador</button>
+              <ConfirmButton className="btn-soft justify-start" disabled={!email.includes('@') || !!busy} busy={busy === 'reset-access'} confirm={`¿Dar una contraseña temporal nueva a ${email}? Su contraseña actual deja de servir y configura de nuevo su app autenticadora.`} onConfirm={() => void run('reset-access', { email })}><LockKeyhole className="h-4 w-4" />Contraseña temporal nueva</ConfirmButton>
             </div>
           </Tile>
         </div>

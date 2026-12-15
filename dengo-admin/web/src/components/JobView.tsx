@@ -118,14 +118,14 @@ export default function JobView({ id, compact = false }: { id: string; compact?:
 
       <div className="flex min-w-0 flex-col gap-5 xl:col-span-7">
         <AnimatePresence>
-          {done && r && (r.adminPassword || r.directorPassword || r.credentials || r.posUrl || r.url || r.summary || r.release) && (
+          {done && r && (r.adminPassword || r.directorPassword || r.demoPassword || r.credentials || r.posUrl || r.url || r.summary || r.release) && (
             <motion.div initial={{ opacity: 0, y: 12, scale: 0.98 }} animate={{ opacity: 1, y: 0, scale: 1 }} transition={{ type: 'spring', stiffness: 260, damping: 22 }}>
               <Tile hover={false} className="p-6 ring-2 ring-emerald-400/40">
                 <div className="mb-4 flex items-center gap-3">
                   <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-emerald-400 to-emerald-600 text-white shadow-md"><PartyPopper className="h-5 w-5" /></span>
                   <div>
                     <h3 className="font-display text-[18px] font-bold">{job.kind === 'provision' ? 'Cliente listo' : job.kind === 'nidu-provision' ? 'Colegio listo' : 'Resultado'}</h3>
-                    {(r.adminPassword || r.directorPassword || r.credentials) && <p className="text-[13px] text-amber-700">Las contraseñas se muestran solo ahora: no se guardan en ningún lado.</p>}
+                    {(r.adminPassword || r.directorPassword || r.demoPassword || r.credentials) && <p className="text-[13px] text-amber-700">Las contraseñas se muestran solo ahora: no se guardan en ningún lado.</p>}
                   </div>
                 </div>
                 {r.adminPassword && (
@@ -143,6 +143,16 @@ export default function JobView({ id, compact = false }: { id: string; compact?:
                     <span className="font-mono text-[15px] font-semibold text-ink-950">{r.directorPassword}</span>
                     <CopyButton text={`${r.url ?? ''}\n${r.directorEmail} / ${r.directorPassword}`} />
                     <p className="w-full text-[12px] text-ink-500">Contraseña temporal: en su primer ingreso la cambia y configura su app autenticadora.</p>
+                  </div>
+                )}
+                {r.demoPassword && Array.isArray(r.demoAccounts) && (
+                  <div className="well mb-3 p-4">
+                    <div className="mb-2 flex items-center justify-between gap-3">
+                      <span className="text-[13px] font-semibold text-ink-700">Cuentas de demostración · contraseña <span className="font-mono text-ink-950">{r.demoPassword}</span></span>
+                      <CopyButton text={`${r.url ?? ''}\n${(r.demoAccounts as string[]).join('\n')}`} label="Copiar todo" />
+                    </div>
+                    <ul className="space-y-1 font-mono text-[12px] text-ink-900">{(r.demoAccounts as string[]).map((a) => <li key={a}>{a}</li>)}</ul>
+                    <p className="mt-2 text-[12px] text-ink-500">El personal configura su app autenticadora en el primer ingreso. Guion de la demo: docs/demo.md en el repositorio de Nidu.</p>
                   </div>
                 )}
                 {r.release && (

@@ -9,7 +9,7 @@ import { currentRelease, listSchools, pm2Name, readSchool, type SchoolRecord } f
 import type { Step } from '../jobs/engine.js'
 import {
   niduArchiveSteps, niduBackupSteps, niduCaddySteps, niduDeploySteps, niduProvisionSchema, niduProvisionSteps, niduPurgeSteps,
-  niduResetTotpSteps, niduRestartSteps, niduUnarchiveSteps, planSchool, capacityFor,
+  niduResetTotpSteps, niduRestartSteps, niduUnarchiveSteps, planSchool, capacityFor, niduDemoSteps, isDemoSchool,
 } from '../jobs/nidu.js'
 
 const issues = (e: { issues: { path: (string | number)[]; message: string }[] }) =>
@@ -89,6 +89,7 @@ export async function niduRoutes(app: FastifyInstance, { config }: { config: Con
     archive: { title: 'Archivar', steps: (r) => niduArchiveSteps(config, r) },
     unarchive: { title: 'Reactivar', steps: (r) => niduUnarchiveSteps(config, r) },
     'purge-audit': { title: 'Limpiar la bitácora', steps: (r) => niduPurgeSteps(r) },
+    demo: { title: 'Datos de demostración', steps: (r) => niduDemoSteps(r) },
   }
 
   app.post<{ Params: { code: string; op: string } }>('/api/nidu/schools/:code/:op', async (req, reply) => {
@@ -96,6 +97,7 @@ export async function niduRoutes(app: FastifyInstance, { config }: { config: Con
     if (!r) return reply.status(404).send({ error: 'No existe ese colegio' })
     const op = ops[req.params.op]
     if (!op) return reply.status(404).send({ error: 'Operación desconocida' })
+    if (req.params.op === 'demo' && !isDemoSchool(r.file.code)) return reply.status(409).send({ error: 'Solo en un colegio de demostración (código que empiece con «demo»)' })
     return start(reply, `nidu-${req.params.op}`, `${op.title}: ${r.file.name}`, `nidu:${r.file.code}`, op.steps(r))
   })
 

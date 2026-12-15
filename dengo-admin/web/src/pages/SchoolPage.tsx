@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { toast } from 'sonner'
-import { ArrowLeft, ExternalLink, RotateCw, DatabaseBackup, Globe, Archive, ArchiveRestore, ShieldCheck, KeyRound, CheckCircle2, XCircle } from 'lucide-react'
+import { ArrowLeft, ExternalLink, RotateCw, DatabaseBackup, Globe, Archive, ArchiveRestore, ShieldCheck, KeyRound, CheckCircle2, XCircle, Sparkles } from 'lucide-react'
 import { startJob } from '../lib/api'
 import { usePoll } from '../lib/usePoll'
 import { bytes, duration, dateTime } from '../lib/format'
@@ -67,6 +67,9 @@ export default function SchoolPage() {
             {!s.archived && <button className="btn-soft justify-start" disabled={!!busy} onClick={() => void run('restart')}>{busy === 'restart' ? <Spinner /> : <RotateCw className="h-4 w-4" />}Reiniciar</button>}
             <button className="btn-soft justify-start" disabled={!!busy} onClick={() => void run('backup')}>{busy === 'backup' ? <Spinner /> : <DatabaseBackup className="h-4 w-4" />}Respaldar base y archivos</button>
             {!s.archived && (s.caddyPending || !s.dns.ok) && <button className="btn-soft justify-start" disabled={!!busy} onClick={() => void run('caddy')}><Globe className="h-4 w-4" />Aplicar el dominio en Caddy</button>}
+            {s.code.startsWith('demo') && !s.archived ? (
+              <ConfirmButton className="btn-soft justify-start" busy={busy === 'demo'} confirm="¿Cargar los datos de demostración? Crea cuentas, estudiantes, notas y listas de un colegio ficticio. Solo funciona mientras el colegio no tenga estudiantes." onConfirm={() => void run('demo')}><Sparkles className="h-4 w-4" />Cargar datos de demostración</ConfirmButton>
+            ) : null}
             <ConfirmButton className="btn-soft justify-start" busy={busy === 'purge-audit'} confirm="¿Borrar de la bitácora las lecturas de más de 2 años? Los cambios se conservan." onConfirm={() => void run('purge-audit')}><ShieldCheck className="h-4 w-4" />Limpiar lecturas viejas de la bitácora</ConfirmButton>
             {s.archived
               ? <button className="btn-soft justify-start" disabled={!!busy} onClick={() => void run('unarchive')}><ArchiveRestore className="h-4 w-4" />Reactivar</button>

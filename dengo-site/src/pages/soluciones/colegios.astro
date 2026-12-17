@@ -1,0 +1,489 @@
+---
+import Base from '../../layouts/Base.astro'
+import Icon from '../../components/Icon.astro'
+import { SITE, SOLUCIONES } from '../../content/site'
+import { whatsappUrl } from '../../lib/whatsapp'
+import { UNIFORMES, textoSobre, mensajeNidu } from '../../lib/uniforme'
+
+// «El cuaderno»: Nidu, DENGO's school platform, told as one school day on a ruled notebook page.
+// Only what nidu/README.md, PRODUCT.md and docs/STATUS.md support; phase 2 is marked «más adelante»; no prices.
+const sol = SOLUCIONES.find((s) => s.slug === 'colegios')!
+const u0 = UNIFORMES[0]
+const pedir = whatsappUrl(mensajeNidu())
+const estilo = `--c1:${u0.principal};--c2:${u0.secundario};--c1-texto:${textoSobre(u0.principal)};--c2-texto:${textoSobre(u0.secundario)}`
+
+// fictional students for the sample screens
+const LISTA = [
+  { n: 'Andrea Cifuentes', e: 'P' }, { n: 'Bryan Coy', e: 'P' }, { n: 'Camila Estrada', e: 'A' }, { n: 'Diego Gómez', e: 'P' },
+  { n: 'Fernanda Juárez', e: 'T' }, { n: 'José Morales', e: 'P' }, { n: 'Valeria Pérez', e: 'P' },
+]
+const BOLETA = [
+  { curso: 'Matemática', u: [78, 85, 88, 90] },
+  { curso: 'Comunicación y Lenguaje', u: [90, 88, 92, 94] },
+  { curso: 'Ciencias Naturales', u: [72, 80, 79, 84] },
+  { curso: 'Ciencias Sociales', u: [85, 83, 87, 89] },
+  { curso: 'Inglés', u: [93, 91, 95, 96] },
+]
+const AVISOS = [
+  { hora: '7:02', texto: 'Sofía llegó al colegio.', icono: 'check' },
+  { hora: '12:40', texto: 'Nueva nota de Ciencias Naturales: 79.', icono: 'list' },
+  { hora: '15:10', texto: 'Anuncio: reunión de padres el viernes a las 15:00.', icono: 'bell' },
+  { hora: '17:55', texto: 'Tu permiso para el jueves fue aprobado.', icono: 'calendar' },
+] as const
+const ROLES = [
+  { quien: 'La oficina', donde: 'en la computadora', cosas: ['Grados, secciones y cursos', 'Inscripciones y cargas desde Excel', 'Permisos por aprobar', 'Estados de cuenta', 'Boletas en PDF', 'Panel de dirección: asistencia del día, estudiantes en riesgo y morosidad'] },
+  { quien: 'Los profesores', donde: 'en el celular y en la computadora', cosas: ['Pasar lista, aun sin señal', 'Tareas con fecha y punteo', 'Calificar desde una cuadrícula', 'Anuncios a sus secciones'] },
+  { quien: 'Las familias', donde: 'en su celular', cosas: ['Asistencia y notas de cada hijo', 'Tareas pendientes', 'Anuncios, con aviso de lectura', 'Estado de cuenta', 'Permisos con foto de la constancia'] },
+  { quien: 'Los estudiantes', donde: 'en su celular', cosas: ['Lo que tienen pendiente', 'Entregar en texto o con foto', 'Sus notas'] },
+]
+---
+<Base title="Colegios · Nidu" description={sol.resumen}>
+  <div class="nidu" style={estilo} data-uniforme={u0.id}>
+    <!-- ── the first page -->
+    <section class="n-hero" data-claro aria-labelledby="nidu-titulo">
+      <canvas class="n-pluma" aria-hidden="true"></canvas>
+      <div class="n-hero-texto">
+        <p class="volver"><a href="/#soluciones">Soluciones</a> / Colegios</p>
+        <p class="n-firma"><b>Nidu</b><span>by DENGO</span><span class="n-sello">Próximamente</span></p>
+        <h1 id="nidu-titulo">Que ninguna familia tenga que llamar para saber cómo va su hijo.</h1>
+        <p class="n-bajada">Nidu es la plataforma de DENGO para colegios privados de Guatemala. La lista, las tareas, las notas, los permisos y el estado de cuenta, en el celular de cada profesor y de cada familia, con el nombre, el logo y los colores de tu colegio.</p>
+        <div class="acciones">
+          <a class="boton boton--wa" data-pedir-nidu href={pedir} rel="noopener" target="_blank"><Icon name="whatsapp" />Quiero Nidu en mi colegio</a>
+          <a class="enlace" href="#dia">Mira un día en el colegio</a>
+        </div>
+      </div>
+      <div class="n-hero-app">
+        <svg class="n-mancha" viewBox="0 0 400 400" aria-hidden="true">
+          <defs>
+            <filter id="n-borde" x="-20%" y="-20%" width="140%" height="140%">
+              <feTurbulence type="fractalNoise" baseFrequency="0.018" numOctaves="3" seed="4" />
+              <feDisplacementMap in="SourceGraphic" scale="46" />
+            </filter>
+          </defs>
+          <g filter="url(#n-borde)">
+            <circle class="n-mancha-centro" cx="200" cy="190" r="128" />
+            <circle class="n-mancha-gota" cx="352" cy="96" r="14" /><circle class="n-mancha-gota" cx="60" cy="330" r="9" /><circle class="n-mancha-gota" cx="330" cy="340" r="6" />
+          </g>
+        </svg>
+        <span class="n-gota" aria-hidden="true"></span>
+        <figure class="n-celular" aria-label="Así se ve Nidu para una familia, con los colores de tu colegio. Datos de ejemplo.">
+          <span class="n-gota-app" aria-hidden="true"></span>
+          <div class="n-app">
+            <header class="n-app-cabeza">
+              <span class="n-escudo" aria-hidden="true"><svg viewBox="0 0 40 46"><path d="M20 2 L37 8 V22 C37 33 29 41 20 44 C11 41 3 33 3 22 V8 Z" /></svg><b>TC</b></span>
+              <span class="n-app-nombre"><b>Tu colegio</b><small>por Nidu</small></span>
+            </header>
+            <div class="n-ribete" aria-hidden="true"></div>
+            <div class="n-app-cuerpo">
+              <p class="n-hijo"><b>Sofía</b> · 3.º Básico B</p>
+              <div class="n-tarjeta n-tarjeta--hoy"><span>Hoy</span><b>Presente</b><small>Llegó a las 7:02</small></div>
+              <div class="n-tarjeta"><span>Tarea para mañana</span><b>Matemática · Ejercicios 4.2</b></div>
+              <div class="n-tarjeta"><span>Notas de la unidad 2</span>
+                <ul class="n-notas"><li>Matemática<b>88</b></li><li>Comunicación y Lenguaje<b>92</b></li><li>Ciencias Naturales<b>79</b></li></ul>
+              </div>
+              <div class="n-tarjeta"><span>Anuncio</span><b>Reunión de padres el viernes a las 15:00</b></div>
+            </div>
+            <nav class="n-app-tabs" aria-hidden="true"><span class="activa">Inicio</span><span>Notas</span><span>Tareas</span><span>Permisos</span></nav>
+          </div>
+          <figcaption>Ejemplo con datos ficticios.</figcaption>
+        </figure>
+        <div class="n-muestras">
+          <p id="muestras-titulo">Pinta Nidu con los colores de tu uniforme: <b data-uniforme-nombre>{u0.nombre}</b></p>
+          <div class="n-muestras-botones" role="group" aria-labelledby="muestras-titulo">
+            {UNIFORMES.map((u, i) => (
+              <button type="button" data-uniforme={u.id} aria-pressed={i === 0 ? 'true' : 'false'} aria-label={u.nombre} style={`--m1:${u.principal};--m2:${u.secundario}`}><span></span></button>
+            ))}
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ── a school day -->
+    <section class="n-dia" id="dia" data-claro aria-labelledby="dia-titulo">
+      <h2 id="dia-titulo" class="sr-only">Un día en el colegio</h2>
+
+      <article class="n-hoja" aria-labelledby="h-lista">
+        <p class="n-hora" aria-hidden="true">7:00</p>
+        <div class="n-hoja-texto">
+          <h3 id="h-lista"><span class="sr-only">7:00. </span>La lista, en menos de 15 segundos.</h3>
+          <p>El profesor abre la sección en su celular. Todos aparecen presentes y solo toca a quien faltó o llegó tarde. Si en el aula no hay señal, la lista se guarda en el teléfono y se envía sola al volver.</p>
+          <p class="n-pie">Un permiso aprobado justifica la falta sin que nadie la toque.</p>
+        </div>
+        <figure class="n-lista" data-al-ver aria-label="Ejemplo de lista con datos ficticios: 7 estudiantes, una ausencia y una llegada tarde">
+          <div class="n-lista-cab"><b>3.º Básico B</b><span class="n-reloj" data-reloj="12">00:12</span></div>
+          <p class="n-senal"><Icon name="wifi-off" />Sin señal · se enviará al volver</p>
+          <ul>
+            {LISTA.map((a, i) => (
+              <li class:list={[a.e !== 'P' && 'cambia']} style={`--i:${i}`}>
+                <span>{a.n}</span>
+                <span class="n-estados" aria-hidden="true">
+                  <i class:list={['p', a.e === 'P' && 'si']}>P</i><i class:list={['a', a.e === 'A' && 'si']}>A</i><i class:list={['t', a.e === 'T' && 'si']}>T</i>
+                </span>
+              </li>
+            ))}
+          </ul>
+        </figure>
+      </article>
+
+      <article class="n-hoja" aria-labelledby="h-tarea">
+        <p class="n-hora" aria-hidden="true">10:00</p>
+        <div class="n-hoja-texto">
+          <h3 id="h-tarea"><span class="sr-only">10:00. </span>La tarea, con foto.</h3>
+          <p>El estudiante ve lo que tiene pendiente y entrega desde la app: un texto o la foto de su cuaderno. El profesor califica desde una cuadrícula y la nota llega sola al libro de calificaciones y a la familia.</p>
+        </div>
+        <figure class="n-tarea" data-al-ver aria-label="Ejemplo de tarea entregada con foto y calificada, con datos ficticios">
+          <div class="n-tarea-tarjeta">
+            <p class="n-tarea-cab"><b>Matemática · Ejercicios 4.2</b><span><Icon name="check" />Entregada 10:14</span></p>
+            <div class="n-foto" aria-hidden="true">
+              <p>4.2 &nbsp;Resuelve</p>
+              <p>x² + 3x = 10</p>
+              <p>(x + 5)(x − 2) = 0</p>
+              <p>x = −5 &nbsp;ó&nbsp; x = 2</p>
+            </div>
+            <p class="n-tarea-foto"><Icon name="camera" />foto-cuaderno.jpg</p>
+          </div>
+          <p class="n-calificacion" aria-hidden="true"><b>18/20</b>¡Muy bien!</p>
+        </figure>
+      </article>
+
+      <article class="n-hoja" aria-labelledby="h-boleta">
+        <p class="n-hora n-hora--larga" aria-hidden="true">fin de unidad</p>
+        <div class="n-hoja-texto">
+          <h3 id="h-boleta"><span class="sr-only">Al final de la unidad. </span>La boleta, sin pasar notas a mano.</h3>
+          <p>Al cerrar la unidad, las notas ya están ahí. La secretaría saca las boletas en PDF de una sección completa, con el formato de la tarjeta de calificaciones del MINEDUC, listas para imprimir y firmar.</p>
+        </div>
+        <figure class="n-boleta" data-al-ver aria-label="Ejemplo de boleta con datos ficticios">
+          <div class="n-boleta-cab">
+            <span class="n-escudo n-escudo--chico" aria-hidden="true"><svg viewBox="0 0 40 46"><path d="M20 2 L37 8 V22 C37 33 29 41 20 44 C11 41 3 33 3 22 V8 Z" /></svg><b>TC</b></span>
+            <p><b>Tu colegio</b><span>Tarjeta de calificaciones · Ciclo 2027</span><span>Sofía López · 3.º Básico B</span></p>
+          </div>
+          <table>
+            <thead><tr><th scope="col">Curso</th><th scope="col">I</th><th scope="col">II</th><th scope="col">III</th><th scope="col">IV</th><th scope="col">Final</th></tr></thead>
+            <tbody>
+              {BOLETA.map((c, i) => (
+                <tr style={`--i:${i}`}><th scope="row">{c.curso}</th>{c.u.map((n) => <td>{n}</td>)}<td><b>{Math.round(c.u.reduce((a, b) => a + b, 0) / 4)}</b></td></tr>
+              ))}
+            </tbody>
+          </table>
+          <div class="n-firmas" aria-hidden="true"><span>Dirección</span><span>Padre, madre o encargado</span></div>
+        </figure>
+      </article>
+
+      <article class="n-hoja" aria-labelledby="h-familia">
+        <p class="n-hora" aria-hidden="true">18:00</p>
+        <div class="n-hoja-texto">
+          <h3 id="h-familia"><span class="sr-only">18:00. </span>La familia se entera sin llamar.</h3>
+          <p>En su celular, cada papá y cada mamá ve la asistencia, las notas, las tareas, los anuncios y el estado de cuenta de sus hijos, y pide permisos con la foto de la constancia. Pensado para teléfonos Android sencillos y pocos datos.</p>
+          <p class="n-pie">Con papás separados, cada encargado ve solo lo que el colegio le permite.</p>
+        </div>
+        <figure class="n-avisos" data-al-ver aria-label="Ejemplo de avisos que recibe una familia, con datos ficticios">
+          <ul>
+            {AVISOS.map((a, i) => (
+              <li style={`--i:${i}`}><span class="n-aviso-icono"><Icon name={a.icono} /></span><span><small>Tu colegio · {a.hora}</small>{a.texto}</span></li>
+            ))}
+          </ul>
+        </figure>
+      </article>
+    </section>
+
+    <!-- ── for everyone in the school -->
+    <section class="n-roles" data-claro aria-labelledby="roles-titulo">
+      <h2 id="roles-titulo">Una sola plataforma, cuatro cuadernos.</h2>
+      <ul class="n-separadores">
+        {ROLES.map((r) => (
+          <li>
+            <h3>{r.quien}<small>{r.donde}</small></h3>
+            <ul>{r.cosas.map((c) => <li>{c}</li>)}</ul>
+          </li>
+        ))}
+      </ul>
+    </section>
+
+    <!-- ── it is the school's own -->
+    <section class="n-propio" data-claro aria-labelledby="propio-titulo">
+      <div class="n-propio-texto">
+        <h2 id="propio-titulo">Es de tu colegio, no nuestro.</h2>
+        <p>En Nidu manda tu colegio: su nombre, su escudo y sus colores van al frente; de nosotros solo queda un discreto «por Nidu».</p>
+      </div>
+      <ul class="n-propio-lista">
+        <li><Icon name="globe" /><span><b>Su propia dirección</b>tucolegio.dengogt.com, o el dominio de tu colegio.</span></li>
+        <li><Icon name="database" /><span><b>Su propia base de datos</b>Separada de la de cualquier otro colegio.</span></li>
+        <li><Icon name="check" /><span><b>Tus colores, siempre legibles</b>Si un color del uniforme no se lee bien sobre un botón, se ajusta su tono para que cumpla el contraste.</span></li>
+        <li><Icon name="shield" /><span><b>Datos de menores, con cuidado</b>Cada quien ve solo lo que le toca y las consultas delicadas quedan registradas.</span></li>
+        <li><Icon name="download" /><span><b>Tus datos de Excel, adentro</b>Estudiantes, encargados y estados de cuenta se cargan desde los archivos que ya usa tu colegio.</span></li>
+      </ul>
+    </section>
+
+    <!-- ── later -->
+    <section class="n-despues" data-claro aria-labelledby="despues-titulo">
+      <h2 id="despues-titulo">Más adelante</h2>
+      <ul>
+        <li><span class="n-casilla" aria-hidden="true"></span><span><b>Memo, el asistente de WhatsApp para papás.</b> Que pregunten por las notas o las tareas de sus hijos en el chat que ya usan.</span></li>
+        <li><span class="n-casilla" aria-hidden="true"></span><span><b>Pago de colegiaturas.</b> Con el enlace de pago de cada colegio y la foto de la boleta de depósito.</span></li>
+        <li><span class="n-casilla" aria-hidden="true"></span><span><b>Factura electrónica FEL</b> de las colegiaturas.</span></li>
+      </ul>
+    </section>
+
+    <!-- ── the waiting list -->
+    <section class="n-cierre" aria-labelledby="cierre-titulo">
+      <span class="n-escudo n-escudo--grande" aria-hidden="true"><svg viewBox="0 0 40 46"><path d="M20 2 L37 8 V22 C37 33 29 41 20 44 C11 41 3 33 3 22 V8 Z" /></svg><b>TC</b></span>
+      <h2 id="cierre-titulo">¿Quieres Nidu en tu colegio?</h2>
+      <p>Estamos preparando la llegada de los primeros colegios. Escríbenos: te mostramos cómo funciona y te avisamos cuando abramos lugares.</p>
+      <div class="acciones">
+        <a class="boton n-boton" data-pedir-nidu href={pedir} rel="noopener" target="_blank"><Icon name="whatsapp" />Quiero Nidu en mi colegio</a>
+        <a class="enlace" href={`mailto:${SITE.contacto.email}?subject=Nidu%20para%20mi%20colegio`}>o escríbenos a {SITE.contacto.email}</a>
+      </div>
+    </section>
+  </div>
+</Base>
+
+<script>
+  import { muestrario, portada, alVer } from '../../components/nidu/nidu'
+  const pagina = document.querySelector<HTMLElement>('.nidu')
+  const hero = document.querySelector<HTMLElement>('.n-hero')
+  if (pagina) muestrario(pagina)
+  if (hero) portada(hero)
+  alVer()
+</script>
+
+<style>
+  /* «El cuaderno»: ruled school paper, ink and the colours of the school's uniform */
+  .nidu {
+    --papel: #fbfcfe; --renglon: #d3e2f2; --margen-color: #e5807a; --tinta: #1d2f6f; --tinta-2: #46557f; --lapiz: #2b3142;
+    --rojo-maestro: #c4352b; --interlinea: 2rem; --margen: clamp(3.4rem, 9vw, 8.5rem);
+    --c1: #1d3a8a; --c2: #f2b705; --c1-texto: #fff; --c2-texto: #141a2e;
+    color: var(--lapiz); overflow-x: clip;
+    background-color: var(--papel);
+    background-image:
+      linear-gradient(90deg, transparent calc(var(--margen) - 1px), var(--margen-color) calc(var(--margen) - 1px), var(--margen-color) var(--margen), transparent var(--margen), transparent calc(var(--margen) + 4px), rgba(229, 128, 122, 0.55) calc(var(--margen) + 4px), rgba(229, 128, 122, 0.55) calc(var(--margen) + 5px), transparent calc(var(--margen) + 5px)),
+      repeating-linear-gradient(180deg, transparent 0 calc(var(--interlinea) - 1px), var(--renglon) calc(var(--interlinea) - 1px) var(--interlinea));
+  }
+  :global(body) { background: #fbfcfe; }
+  .nidu ::selection { background: var(--c2); color: var(--c2-texto); }
+  .nidu :focus-visible { outline-color: var(--tinta); }
+  .nidu section { padding-left: calc(var(--margen) + clamp(1.2rem, 3vw, 3rem)); padding-right: var(--gutter); }
+
+  /* ── first page */
+  .n-hero { position: relative; min-height: 100svh; display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr); gap: 2rem 4rem; align-items: center; padding-top: 7rem; padding-bottom: 4rem; max-width: 92rem; }
+  .n-pluma { position: absolute; inset: 0; pointer-events: none; z-index: 3; }
+  .n-hero-texto { position: relative; z-index: 2; }
+  .volver { font-size: 0.95rem; color: var(--tinta-2); margin-bottom: 1.4rem; }
+  .volver a { color: var(--tinta); }
+  .n-firma { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.8rem; margin-bottom: 1.2rem; }
+  .n-firma b { font: 800 2.2rem/1 var(--f-titulo); font-variation-settings: 'wdth' 96; color: var(--tinta); letter-spacing: -0.01em; }
+  .n-firma > span:not(.n-sello) { font-size: 0.95rem; color: var(--tinta-2); }
+  .n-sello { /* a rubber stamp in red ink */
+    margin-left: 0.6rem; padding: 0.35rem 0.7rem 0.3rem; border: 2.5px solid var(--rojo-maestro); border-radius: 6px; color: var(--rojo-maestro);
+    font: 400 0.95rem/1 var(--f-rotulo); letter-spacing: 0.14em; text-transform: uppercase; rotate: -6deg; opacity: 0.92;
+    mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='80' height='80'%3E%3Cfilter id='n'%3E%3CfeTurbulence baseFrequency='0.9' numOctaves='1'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 -2.2 1.6'/%3E%3C/filter%3E%3Crect width='80' height='80' filter='url(%23n)'/%3E%3C/svg%3E");
+  }
+  .n-hero h1 { font-size: clamp(2.5rem, 5.6vw, 5rem); line-height: 0.98; letter-spacing: -0.015em; color: var(--tinta); max-width: 16ch; font-variation-settings: 'wdth' 74; }
+  .n-bajada { margin-top: 1.5rem; max-width: 36rem; font-size: clamp(1.08rem, 1.35vw, 1.2rem); line-height: var(--interlinea); color: var(--lapiz); }
+  .n-hero .acciones { margin-top: 2rem; }
+  .n-hero .enlace { color: var(--tinta); }
+
+  .n-hero-app { position: relative; display: grid; justify-items: center; gap: 1.6rem; }
+  .n-mancha { position: absolute; width: 112%; left: -20%; top: -10%; z-index: 0; overflow: visible; pointer-events: none; }
+  .n-mancha circle { fill: var(--c1); transition: fill 0.9s; }
+  .n-mancha-centro { opacity: 0.92; }
+  .n-mancha-gota { opacity: 0.92; }
+  .n-gota { position: absolute; z-index: 1; left: 50%; top: 8%; width: 26px; height: 34px; border-radius: 50% 50% 50% 50% / 62% 62% 38% 38%; background: var(--c1); opacity: 0; }
+  :global(.n-hero--vivo) .n-gota { animation: cae 0.85s cubic-bezier(.55, 0, 1, .45) 0.3s both; }
+  :global(.n-hero--vivo) .n-mancha g { transform-box: fill-box; transform-origin: center; animation: mancha 1.8s cubic-bezier(.16, 1, .3, 1) 1.1s both; }
+  @keyframes cae { 0% { transform: translate(-50%, -60vh) scaleY(1.3); opacity: 1; } 92% { transform: translate(-50%, 0) scaleY(1.15); opacity: 1; } 100% { transform: translate(-50%, 0) scale(2.4, 0.2); opacity: 0; } }
+  @keyframes mancha { from { transform: scale(0.04); } }
+
+  /* the sample app (Nidu's own idea: the school's colours lead, the piping of the uniform is the only ornament) */
+  .n-celular { position: relative; z-index: 2; margin: 0; width: min(100%, 20.5rem); display: grid; gap: 0.7rem; justify-items: center; }
+  .n-app {
+    width: 100%; border-radius: 2.4rem; padding: 0.55rem; background: #111521; box-shadow: 0 50px 80px -40px rgba(29, 47, 111, 0.55), inset 0 0 0 2px #2c3346;
+    display: grid; grid-template-rows: auto auto 1fr auto; overflow: hidden; rotate: 2deg;
+  }
+  .n-app-cuerpo, .n-app-tabs { background: #f7f8fb; }
+  .n-app-cabeza { position: relative; display: flex; align-items: center; gap: 0.7rem; padding: 1.4rem 1.1rem 1rem; border-radius: 1.9rem 1.9rem 0 0; background: var(--c1); color: var(--c1-texto); overflow: hidden; transition: background-color 0.5s, color 0.5s; }
+  .n-app-cabeza > :global(.n-tinta-nueva) { position: absolute; inset: 0; z-index: 0; }
+  .n-app-cabeza > * { position: relative; z-index: 1; }
+  .n-escudo { position: relative; display: grid; place-items: center; width: 2.6rem; height: 3rem; flex: none; }
+  .n-escudo svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .n-escudo path { fill: var(--c2); stroke: var(--c1-texto); stroke-width: 2; transition: fill 0.5s; }
+  .n-escudo b { position: relative; font: 800 0.85rem/1 var(--f-titulo); color: var(--c2-texto); margin-top: -0.2rem; transition: color 0.5s; }
+  .n-app-nombre { display: grid; line-height: 1.1; }
+  .n-app-nombre b { font: 800 1.15rem/1.1 var(--f-titulo); font-variation-settings: 'wdth' 90; }
+  .n-app-nombre small { font-size: 0.72rem; opacity: 0.85; }
+  .n-ribete { height: 6px; background: linear-gradient(var(--c2) 0 50%, var(--c1-texto) 50% 66%, var(--c2) 66%) !important; transition: background 0.5s; }
+  .n-app-cuerpo { display: grid; gap: 0.55rem; padding: 0.9rem 0.85rem 1rem; align-content: start; }
+  .n-hijo { font-size: 0.9rem; color: var(--tinta-2); }
+  .n-hijo b { color: var(--lapiz); font-size: 1.05rem; }
+  .n-tarjeta { display: grid; gap: 0.1rem; padding: 0.65rem 0.8rem; border-radius: 14px; background: #fff; border: 1px solid #e3e7f0; font-size: 0.85rem; line-height: 1.35; }
+  .n-tarjeta > span { font-size: 0.72rem; font-weight: 700; color: var(--tinta-2); text-transform: uppercase; letter-spacing: 0.06em; }
+  .n-tarjeta b { color: var(--lapiz); }
+  .n-tarjeta small { color: var(--tinta-2); }
+  .n-tarjeta--hoy { background: var(--c1); border-color: var(--c1); color: var(--c1-texto); transition: background-color 0.5s, color 0.5s; }
+  .n-tarjeta--hoy > span, .n-tarjeta--hoy b, .n-tarjeta--hoy small { color: inherit; }
+  .n-tarjeta--hoy b { font: 800 1.3rem/1.1 var(--f-titulo); }
+  .n-notas { list-style: none; margin: 0.2rem 0 0; padding: 0; display: grid; gap: 0.2rem; }
+  .n-notas li { display: flex; justify-content: space-between; gap: 0.5rem; }
+  .n-app-tabs { display: flex; justify-content: space-around; padding: 0.6rem 0.4rem 0.9rem; border-radius: 0 0 1.9rem 1.9rem; border-top: 1px solid #e3e7f0; font-size: 0.72rem; color: var(--tinta-2); }
+  .n-app-tabs .activa { color: var(--c1); font-weight: 800; box-shadow: 0 2px 0 var(--c1); }
+  .n-celular figcaption { font-size: 0.8rem; color: var(--tinta-2); }
+  .n-gota-app { position: absolute; left: 50%; top: 0.8rem; z-index: 4; width: 20px; height: 26px; border-radius: 50% 50% 50% 50% / 62% 62% 38% 38%; background: var(--gota, var(--c1)); opacity: 0; pointer-events: none; }
+
+  .n-muestras { position: relative; z-index: 2; display: grid; gap: 0.7rem; justify-items: center; text-align: center; }
+  .n-muestras p { font-size: 0.95rem; color: var(--lapiz); }
+  .n-muestras p b { color: var(--tinta); }
+  .n-muestras-botones { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.6rem; }
+  .n-muestras button {
+    width: 2.9rem; height: 2.9rem; padding: 0; border-radius: 50%; cursor: pointer; border: 3px solid #fff;
+    background: linear-gradient(135deg, var(--m1) 0 58%, var(--m2) 58%); box-shadow: 0 6px 16px -6px rgba(29, 47, 111, 0.6), 0 0 0 1px rgba(29, 47, 111, 0.15);
+    transition: transform 0.3s cubic-bezier(.34, 1.56, .64, 1), box-shadow 0.3s;
+  }
+  .n-muestras button:hover { transform: translateY(-3px) rotate(-8deg); }
+  .n-muestras button[aria-pressed='true'] { box-shadow: 0 0 0 3px var(--papel), 0 0 0 5.5px var(--tinta); transform: scale(1.08); }
+
+  /* ── the day, one notebook entry per hour, the hour written in the margin */
+  .n-dia { display: grid; gap: clamp(5rem, 12vw, 9rem); padding-top: clamp(5rem, 12vw, 8rem); padding-bottom: clamp(5rem, 12vw, 8rem); }
+  .n-hoja { position: relative; display: grid; grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.05fr); gap: 2rem clamp(2rem, 6vw, 6rem); align-items: center; max-width: 80rem; }
+  .n-hora {
+    position: absolute; right: calc(100% + clamp(1.2rem, 3vw, 3rem) + 0.6rem); top: -0.3rem; width: max-content; max-width: calc(var(--margen) - 0.8rem);
+    font: 600 clamp(1.7rem, 3.4vw, 3rem)/1 var(--f-mano); color: var(--rojo-maestro); text-align: right; rotate: -4deg;
+  }
+  .n-hora--larga { font-size: clamp(1.2rem, 2vw, 1.7rem); white-space: normal; line-height: 0.95; }
+  .n-hoja h3 { font-size: clamp(2rem, 4vw, 3.4rem); line-height: 1; color: var(--tinta); max-width: 16ch; font-variation-settings: 'wdth' 76; margin-bottom: 1rem; }
+  .n-hoja-texto p { font-size: 1.1rem; line-height: var(--interlinea); max-width: 34rem; }
+  .n-pie { margin-top: 0.8rem; font: 600 1.45rem/1.1 var(--f-mano); color: var(--tinta); }
+  .n-hoja figure { margin: 0; }
+
+  .n-lista { justify-self: center; width: min(100%, 23rem); padding: 1.1rem; border-radius: 22px; background: #fff; border: 1px solid #e3e7f0; box-shadow: 0 40px 70px -40px rgba(29, 47, 111, 0.5); rotate: -1.5deg; }
+  .n-lista-cab { display: flex; justify-content: space-between; align-items: center; padding-bottom: 0.6rem; border-bottom: 3px solid var(--c1); }
+  .n-lista-cab b { font: 800 1.15rem/1 var(--f-titulo); color: var(--lapiz); }
+  .n-reloj { font: 700 1rem/1 ui-monospace, Consolas, monospace; font-variant-numeric: tabular-nums; color: var(--c1); }
+  .n-senal { display: flex; align-items: center; gap: 0.4rem; margin: 0.7rem 0 0.4rem; padding: 0.35rem 0.6rem; border-radius: 999px; background: #fdf3dc; color: #6a4a00; font-size: 0.8rem; font-weight: 700; width: fit-content; }
+  .n-senal svg { width: 1rem; height: 1rem; }
+  .n-lista ul { list-style: none; margin: 0; padding: 0; }
+  .n-lista li { display: flex; justify-content: space-between; align-items: center; gap: 0.6rem; padding: 0.45rem 0; border-bottom: 1px solid #eef1f6; font-size: 0.92rem; }
+  .n-estados { display: flex; gap: 0.25rem; }
+  .n-estados i { font-style: normal; display: grid; place-items: center; width: 1.8rem; height: 1.8rem; border-radius: 8px; font-size: 0.78rem; font-weight: 800; color: #8a93ab; border: 1px solid #e3e7f0; transition: background-color 0.3s, color 0.3s, border-color 0.3s; }
+  .n-estados i.si.p { background: #e2f2e8; color: #1d6b3e; border-color: #a9d8bb; }
+  .n-estados i.si.a { background: #fbe3e1; color: #9d2b22; border-color: #f0b3ad; }
+  .n-estados i.si.t { background: #fdf0d2; color: #6a4a00; border-color: #f1d28d; }
+  /* in motion: everybody starts present, then the two exceptions get their tap */
+  .n-lista:global(.espera) li.cambia .si { background: transparent; color: #8a93ab; border-color: #e3e7f0; }
+  .n-lista:global(.espera) li.cambia .p { background: #e2f2e8; color: #1d6b3e; border-color: #a9d8bb; }
+  .n-lista:global(.visto) li.cambia .p { background: transparent; color: #8a93ab; border-color: #e3e7f0; transition-delay: calc(0.6s + var(--i) * 0.25s); }
+  .n-lista:global(.visto) li.cambia .si { transition-delay: calc(0.6s + var(--i) * 0.25s); }
+
+  .n-tarea { position: relative; justify-self: center; width: min(100%, 24rem); }
+  .n-tarea-tarjeta { padding: 1rem; border-radius: 20px; background: #fff; border: 1px solid #e3e7f0; box-shadow: 0 40px 70px -40px rgba(29, 47, 111, 0.5); rotate: 1.2deg; }
+  .n-tarea-cab { display: grid; gap: 0.3rem; margin-bottom: 0.8rem; }
+  .n-tarea-cab b { font-size: 1rem; color: var(--lapiz); }
+  .n-tarea-cab span { display: inline-flex; align-items: center; gap: 0.3rem; width: fit-content; padding: 0.25rem 0.6rem; border-radius: 999px; background: #e2f2e8; color: #1d6b3e; font-size: 0.8rem; font-weight: 700; }
+  .n-tarea-cab svg { width: 0.9rem; height: 0.9rem; }
+  .n-foto { /* the photo of the squared notebook, a little crooked */
+    padding: 1rem 1.2rem; border-radius: 6px; rotate: -2deg; font: 600 1.45rem/1.5 var(--f-mano); color: #23356f;
+    background-color: #fdfdf8; background-image: linear-gradient(#dfe6ef 1px, transparent 1px), linear-gradient(90deg, #dfe6ef 1px, transparent 1px); background-size: 18px 18px;
+    box-shadow: inset 0 0 40px rgba(0, 0, 0, 0.06), 0 10px 20px -12px rgba(0, 0, 0, 0.35);
+  }
+  .n-tarea-foto { display: flex; align-items: center; gap: 0.4rem; margin-top: 0.7rem; font-size: 0.82rem; color: var(--tinta-2); }
+  .n-tarea-foto svg { width: 1rem; height: 1rem; }
+  .n-calificacion { position: absolute; right: -0.6rem; bottom: -1.4rem; display: grid; justify-items: center; font: 600 1.4rem/1 var(--f-mano); color: var(--rojo-maestro); rotate: -8deg; }
+  .n-calificacion b { font-size: 2.6rem; padding: 0.2rem 0.6rem; border: 3px solid var(--rojo-maestro); border-radius: 50%; }
+  .n-tarea:global(.espera) .n-foto { clip-path: inset(0 0 100% 0); }
+  .n-tarea:global(.espera) .n-calificacion { opacity: 0; scale: 1.4; }
+  .n-tarea:global(.visto) .n-foto { clip-path: inset(0 0 0 0); transition: clip-path 1s cubic-bezier(.16, 1, .3, 1) 0.2s; }
+  .n-tarea:global(.visto) .n-calificacion { opacity: 1; scale: 1; transition: opacity 0.3s 1.5s, scale 0.5s cubic-bezier(.34, 1.56, .64, 1) 1.5s; }
+
+  .n-boleta { justify-self: center; width: min(100%, 30rem); padding: 1.3rem 1.3rem 1.6rem; background: #fff; border: 1px solid #d9dee8; box-shadow: 0 40px 70px -40px rgba(29, 47, 111, 0.5); rotate: -0.8deg; }
+  .n-boleta-cab { display: flex; gap: 0.8rem; align-items: center; padding-bottom: 0.8rem; border-bottom: 2px solid var(--c1); }
+  .n-escudo--chico { width: 2.2rem; height: 2.6rem; }
+  .n-escudo--chico path { stroke: var(--c1); }
+  .n-boleta-cab p { display: grid; line-height: 1.3; font-size: 0.8rem; color: var(--tinta-2); }
+  .n-boleta-cab p b { font: 800 1.1rem/1.1 var(--f-titulo); color: var(--lapiz); }
+  .n-boleta table { width: 100%; border-collapse: collapse; margin-top: 0.6rem; font-size: 0.82rem; font-variant-numeric: tabular-nums; }
+  .n-boleta th, .n-boleta td { padding: 0.4rem 0.3rem; border-bottom: 1px solid #e6e9f0; text-align: center; }
+  .n-boleta tbody th { text-align: left; font-weight: 600; color: var(--lapiz); }
+  .n-boleta thead th { font-size: 0.72rem; color: var(--tinta-2); text-transform: uppercase; letter-spacing: 0.05em; }
+  .n-boleta thead th:first-child { text-align: left; }
+  .n-boleta td b { color: var(--c1); }
+  .n-firmas { display: flex; justify-content: space-between; gap: 1rem; margin-top: 2.2rem; font-size: 0.72rem; color: var(--tinta-2); }
+  .n-firmas span { flex: 1; padding-top: 0.35rem; border-top: 1px solid #9aa3b8; text-align: center; }
+  .n-boleta:global(.espera) tbody tr { opacity: 0; }
+  .n-boleta:global(.visto) tbody tr { opacity: 1; transition: opacity 0.4s; transition-delay: calc(0.3s + var(--i) * 0.15s); }
+
+  .n-avisos { justify-self: center; width: min(100%, 24rem); padding: 1.4rem 1rem; border-radius: 2rem; background: linear-gradient(160deg, #1d2a52, #2f3f78); box-shadow: 0 40px 70px -40px rgba(29, 47, 111, 0.7); }
+  .n-avisos ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.6rem; }
+  .n-avisos li { display: grid; grid-template-columns: 2.2rem 1fr; gap: 0.7rem; align-items: center; padding: 0.7rem 0.8rem; border-radius: 16px; background: rgba(255, 255, 255, 0.94); font-size: 0.88rem; line-height: 1.35; color: var(--lapiz); }
+  .n-avisos small { display: block; font-size: 0.72rem; color: var(--tinta-2); }
+  .n-aviso-icono { display: grid; place-items: center; width: 2.2rem; height: 2.2rem; border-radius: 10px; background: var(--c1); color: var(--c1-texto); transition: background-color 0.5s, color 0.5s; }
+  .n-aviso-icono svg { width: 1.1rem; height: 1.1rem; }
+  .n-avisos:global(.espera) li { opacity: 0; translate: 0 -14px; }
+  .n-avisos:global(.visto) li { opacity: 1; translate: 0 0; transition: opacity 0.5s, translate 0.6s cubic-bezier(.16, 1, .3, 1); transition-delay: calc(0.3s + var(--i) * 0.45s); }
+
+  /* ── four notebooks */
+  .n-roles, .n-propio, .n-despues { padding-top: clamp(4rem, 10vw, 7rem); padding-bottom: clamp(4rem, 10vw, 7rem); }
+  .n-roles h2, .n-propio h2, .n-despues h2 { font-size: clamp(2.3rem, 4.8vw, 4.2rem); line-height: 1; color: var(--tinta); max-width: 18ch; font-variation-settings: 'wdth' 74; }
+  .n-separadores { list-style: none; margin: 2.6rem 0 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1rem; max-width: 84rem; }
+  .n-separadores > li { position: relative; padding: 1.4rem 1.2rem 1.4rem; background: #fff; border: 1px solid #dfe5ef; border-radius: 4px 18px 18px 18px; box-shadow: 0 30px 50px -40px rgba(29, 47, 111, 0.5); }
+  .n-separadores > li::before { /* the divider tab */
+    content: ''; position: absolute; left: -1px; top: -0.9rem; width: 46%; height: 1rem; border-radius: 10px 10px 0 0; background: var(--tono); border: 1px solid #dfe5ef; border-bottom: 0;
+  }
+  .n-separadores > li:nth-child(1) { --tono: var(--c1); }
+  .n-separadores > li:nth-child(2) { --tono: #e5807a; }
+  .n-separadores > li:nth-child(3) { --tono: var(--c2); }
+  .n-separadores > li:nth-child(4) { --tono: #8fb3dd; }
+  .n-separadores h3 { display: grid; gap: 0.2rem; font-size: 1.45rem; color: var(--tinta); font-variation-settings: 'wdth' 84; margin-bottom: 0.9rem; }
+  .n-separadores h3 small { font: 400 0.9rem/1.2 var(--f-texto); color: var(--tinta-2); }
+  .n-separadores ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.5rem; font-size: 0.98rem; line-height: 1.4; }
+  .n-separadores ul li { position: relative; padding-left: 1.1rem; }
+  .n-separadores ul li::before { content: ''; position: absolute; left: 0; top: 0.55em; width: 0.45rem; height: 0.45rem; border-radius: 50%; background: var(--tono); box-shadow: 0 0 0 1px rgba(29, 47, 111, 0.25); }
+
+  /* ── its own */
+  .n-propio { display: grid; grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr); gap: 2rem clamp(2rem, 6vw, 6rem); align-items: start; max-width: 92rem; }
+  .n-propio-texto p { margin-top: 1rem; font-size: 1.12rem; line-height: var(--interlinea); max-width: 30rem; }
+  .n-propio-lista { list-style: none; margin: 0; padding: 0; display: grid; }
+  .n-propio-lista li { display: grid; grid-template-columns: 1.5rem 1fr; gap: 0.9rem; padding: 1rem 0; border-top: 1px solid #c9d6e6; line-height: 1.5; }
+  .n-propio-lista li:last-child { border-bottom: 1px solid #c9d6e6; }
+  .n-propio-lista svg { width: 1.4rem; height: 1.4rem; color: var(--tinta); margin-top: 0.15rem; }
+  .n-propio-lista b { display: block; color: var(--tinta); font-size: 1.08rem; }
+
+  /* ── later: a to-do list in pencil */
+  .n-despues ul { list-style: none; margin: 1.8rem 0 0; padding: 0; display: grid; gap: 1rem; max-width: 46rem; }
+  .n-despues li { display: grid; grid-template-columns: 1.6rem 1fr; gap: 0.9rem; font-size: 1.1rem; line-height: var(--interlinea); }
+  .n-despues b { color: var(--tinta); }
+  .n-casilla { width: 1.35rem; height: 1.35rem; margin-top: 0.3rem; border: 2px solid var(--tinta); border-radius: 4px; rotate: -3deg; }
+
+  /* ── close: the page takes the colour of the uniform */
+  .n-cierre { display: grid; gap: 1.3rem; justify-items: start; padding-top: clamp(5rem, 14vh, 9rem); padding-bottom: clamp(5rem, 14vh, 9rem); background: var(--c1); color: var(--c1-texto); transition: background-color 0.6s, color 0.6s; }
+  .n-cierre { position: relative; overflow: hidden; border-top: 10px solid var(--c2); box-shadow: inset 0 4px 0 var(--c1-texto), inset 0 10px 0 var(--c2); }
+  .n-escudo--grande { position: absolute; right: clamp(-4rem, 4vw, 6rem); top: 50%; translate: 0 -50%; width: clamp(14rem, 30vw, 26rem); height: auto; aspect-ratio: 40 / 46; rotate: 8deg; opacity: 0.9; }
+  .n-escudo--grande path { fill: var(--c2); stroke: var(--c1-texto); stroke-width: 1; transition: fill 0.6s; }
+  .n-escudo--grande b { font-size: clamp(3rem, 7vw, 6rem); color: var(--c2-texto); }
+  .n-cierre > :not(.n-escudo--grande) { position: relative; z-index: 1; }
+  .n-cierre h2 { font-size: clamp(2.6rem, 6vw, 5.4rem); line-height: 0.95; max-width: 14ch; font-variation-settings: 'wdth' 72; color: inherit; }
+  .n-cierre p { font-size: 1.2rem; line-height: 1.6; max-width: 38rem; }
+  .n-cierre .enlace { color: inherit; }
+  .n-boton { background: var(--c2); color: var(--c2-texto); box-shadow: 0 14px 30px -14px rgba(0, 0, 0, 0.6); }
+  .n-boton:hover { box-shadow: 0 20px 36px -14px rgba(0, 0, 0, 0.7); }
+
+  @supports ((animation-timeline: view()) and (animation-range: 0% 100%)) {
+    @media (prefers-reduced-motion: no-preference) {
+      .n-hoja h3, .n-roles h2, .n-propio h2, .n-despues h2, .n-cierre h2 { animation: escribe linear both; animation-timeline: view(); animation-range: entry 0% cover 30%; }
+      @keyframes escribe { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+    }
+  }
+
+  @media (max-width: 1080px) { .n-separadores { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 2rem; } }
+  @media (max-width: 899px) {
+    .nidu { --margen: 1.6rem; }
+    .nidu section { padding-left: calc(var(--margen) + 1.1rem); }
+    .n-hero { grid-template-columns: 1fr; padding-top: 6rem; min-height: auto; }
+    .n-hoja, .n-propio { grid-template-columns: 1fr; }
+    .n-hora { position: static; rotate: -3deg; text-align: left; max-width: none; margin-bottom: 0.3rem; }
+    .n-hora--larga { font-size: 1.6rem; }
+    .n-calificacion { right: 0; }
+    .n-escudo--grande { opacity: 0.18; right: -5rem; }
+  }
+  @media (max-width: 560px) {
+    .n-separadores { grid-template-columns: 1fr; }
+    .n-sello { margin-left: 0; }
+  }
+</style>

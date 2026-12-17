@@ -1,0 +1,32 @@
+---
+// The plate with its drop of herb oil (Mise hero and closing). `pre` keeps the gradient ids unique per copy.
+interface Props { pre: string }
+const { pre } = Astro.props
+---
+<svg viewBox="0 0 640 560">
+  <defs>
+    <radialGradient id={`${pre}-borde`} cx="50%" cy="34%" r="72%"><stop offset="0" stop-color="#fdfcf8" /><stop offset="0.62" stop-color="#ece8dc" /><stop offset="1" stop-color="#c9c4b1" /></radialGradient>
+    <radialGradient id={`${pre}-fondo`} cx="50%" cy="58%" r="62%"><stop offset="0" stop-color="#f6f4ec" /><stop offset="1" stop-color="#dcd7c6" /></radialGradient>
+    <radialGradient id={`${pre}-aceite`} cx="42%" cy="38%" r="64%"><stop offset="0" stop-color="#93ad8c" /><stop offset="0.5" stop-color="#5f7d6a" /><stop offset="1" stop-color="#3f5a4d" stop-opacity="0.9" /></radialGradient>
+    <linearGradient id={`${pre}-gota-color`} x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#b9cbb0" /><stop offset="0.55" stop-color="#6f8f78" /><stop offset="1" stop-color="#3f5a4d" /></linearGradient>
+    <filter id={`${pre}-difuso`} x="-30%" y="-60%" width="160%" height="220%"><feGaussianBlur stdDeviation="16" /></filter>
+  </defs>
+  <ellipse cx="320" cy="438" rx="262" ry="72" fill="#0b1513" opacity="0.6" filter={`url(#${pre}-difuso)`} />
+  <ellipse cx="320" cy="400" rx="262" ry="113" fill={`url(#${pre}-borde)`} />
+  <ellipse cx="320" cy="406" rx="180" ry="75" fill={`url(#${pre}-fondo)`} />
+  <ellipse cx="320" cy="403" rx="180" ry="75" fill="none" stroke="#243a35" stroke-opacity="0.12" stroke-width="2" />
+  <path d="M108 372 Q320 268 532 372" fill="none" stroke="#fff" stroke-opacity="0.55" stroke-width="3" stroke-linecap="round" />
+  <g class="m-charco">
+    <ellipse cx="320" cy="406" rx="92" ry="36" fill={`url(#${pre}-aceite)`} />
+    <ellipse cx="296" cy="398" rx="26" ry="7" fill="#e9efe4" opacity="0.35" />
+    <circle cx="430" cy="398" r="6" fill="#5f7d6a" /><circle cx="214" cy="418" r="4.5" fill="#5f7d6a" />
+    <circle cx="446" cy="420" r="3" fill="#6f8f78" /><circle cx="196" cy="396" r="2.6" fill="#6f8f78" />
+  </g>
+  <g class="m-ondas" fill="none" stroke="#526d61" stroke-width="2">
+    <ellipse cx="320" cy="406" rx="70" ry="28" /><ellipse cx="320" cy="406" rx="70" ry="28" /><ellipse cx="320" cy="406" rx="70" ry="28" />
+  </g>
+  <g class="m-salpica" fill="#7d9a83">
+    <circle cx="320" cy="400" r="5" /><circle cx="320" cy="400" r="3.5" /><circle cx="320" cy="400" r="4.5" /><circle cx="320" cy="400" r="3" /><circle cx="320" cy="400" r="4" /><circle cx="320" cy="400" r="2.5" />
+  </g>
+  <path class="m-gota" d="M320 360 C327 374 336 384 336 395 A16 16 0 1 1 304 395 C304 384 313 374 320 360 Z" fill={`url(#${pre}-gota-color)`} />
+</svg>

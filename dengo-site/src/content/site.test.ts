@@ -16,14 +16,16 @@ describe('contenido del sitio', () => {
     expect(SITE.clientes[0]!.logo).toMatch(/^\/clientes\//)
   })
 
-  it('restaurantes y colegios están en desarrollo, con solo lo confirmado', () => {
+  it('Mise (restaurantes) ya se vende; Nidu (colegios) sigue en desarrollo, con solo lo confirmado', () => {
     const r = SOLUCIONES.find(s => s.slug === 'restaurantes')!
     const c = SOLUCIONES.find(s => s.slug === 'colegios')!
-    expect(r.estado).toBe('en-desarrollo')
-    // confirmed from Mise (milestones H1–H3 done, seen working on 2026-11-30)
-    expect(r.funciones).toEqual(['Mesas por zonas', 'Pedidos desde el celular del mesero', 'Cocina en pantalla con tiempos', 'Comanda impresa', 'Cuentas divididas y propina', 'Corte de caja', 'Costo de cada platillo'])
+    // plans and prices approved on 2026-12-17 (mise-by-rengo Docs/21)
+    expect(r.estado).toBe('disponible')
+    expect(r.funciones).toContain('Sigue funcionando sin internet')
+    expect(r.funciones).toContain('Factura electrónica FEL')
+    // Nidu phase 1 as in nidu/README.md and PRODUCT.md; the WhatsApp assistant is phase 2
     expect(c.estado).toBe('en-desarrollo')
-    expect(c.funciones).toEqual(['Notas', 'Tareas', 'Clases', 'Chatbot de WhatsApp para papás'])
+    expect(c.funciones.at(-1)).toMatch(/más adelante/)
   })
 
   it('hay 7 soluciones en el orden del diseño', () => {

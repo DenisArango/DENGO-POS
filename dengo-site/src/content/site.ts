@@ -66,16 +66,16 @@ export const SOLUCIONES: Solucion[] = [
     funciones: ['Portal con tu marca para tus clientes', 'Pedidos de listas escolares de maestros', 'Seguimiento de cada pedido'],
   },
   {
-    slug: 'restaurantes', nombre: 'Restaurantes', estado: 'en-desarrollo', lugar: 'restaurante',
+    slug: 'restaurantes', nombre: 'Restaurantes', estado: 'disponible', lugar: 'restaurante',
     problemas: ['Las comandas se pierden entre la sala y la cocina', 'Las cuentas de las mesas no me cuadran'],
-    resumen: 'Mise, nuestro sistema para restaurantes: el mesero pide desde su celular, la cocina lo ve en pantalla y la caja cobra sin calculadora. ¿Quieres ser de los primeros?',
-    funciones: ['Mesas por zonas', 'Pedidos desde el celular del mesero', 'Cocina en pantalla con tiempos', 'Comanda impresa', 'Cuentas divididas y propina', 'Corte de caja', 'Costo de cada platillo'],
+    resumen: 'Mise, nuestro sistema para restaurantes: el mesero pide desde su celular, la cocina lo ve en pantalla, la caja cobra y factura, y el servicio sigue aunque se vaya el internet.',
+    funciones: ['Pedidos desde el celular del mesero', 'Cocina en pantalla con tiempos y comanda impresa', 'Cuentas divididas, propina y corte de caja', 'Sigue funcionando sin internet', 'Recetas y costo de cada platillo', 'Reportes y asistente con IA', 'Factura electrónica FEL', 'Usuarios ilimitados'],
   },
   {
     slug: 'colegios', nombre: 'Gestión de colegios', estado: 'en-desarrollo', lugar: 'colegio',
     problemas: ['No sé cómo va mi hijo', 'Las tareas se pierden en cuadernos'],
-    resumen: 'Estamos construyendo un sistema para colegios. ¿Quieres ser de los primeros?',
-    funciones: ['Notas', 'Tareas', 'Clases', 'Chatbot de WhatsApp para papás'],
+    resumen: 'Nidu, nuestra plataforma para colegios: lista, tareas, notas, permisos y estado de cuenta, con el nombre, el logo y los colores de tu colegio. Próximamente: ¿quieres ser de los primeros?',
+    funciones: ['Asistencia desde el celular, aun sin señal', 'Tareas con entrega en foto', 'Notas por unidad y boleta', 'Familias informadas en su celular', 'Asistente de WhatsApp para papás (más adelante)'],
   },
   {
     slug: 'a-la-medida', nombre: 'Sistemas a la medida e IA', estado: 'disponible', lugar: 'farmacia',

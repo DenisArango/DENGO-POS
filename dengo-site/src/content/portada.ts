@@ -35,6 +35,7 @@ export const PAGINAS: Record<string, string> = {
   'punto-de-venta': '/soluciones/punto-de-venta',
   'facturacion-fel': '/soluciones/facturacion-fel',
   restaurantes: '/soluciones/restaurantes',
+  colegios: '/soluciones/colegios',
 }
 
 export const LOCALES: Local[] = PARADAS.map((p) => {
